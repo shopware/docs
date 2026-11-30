@@ -9,7 +9,7 @@ nav:
 
 ## Overview
 
-This guide covers how to **rotate** an app's secret and how to **recover** an app when a secret rotation or first registration does not complete — using the `app:secret:rotate` and `app:install` commands.
+This guide covers how to **rotate** an app's secret and how to **recover** an app when a secret rotation or first registration does not complete — using the `app:secret:rotate`, `app:install` and `app:secret:recover` commands.
 
 App registration shares a secret that Shopware uses to sign every request to the app's backend. Renewing that secret — and the first registration itself — takes two steps: the app generates a new secret during the handshake, then starts using it only once it has processed Shopware's confirmation request.
 
@@ -95,7 +95,7 @@ Re-running `app:install <app-name>` on a pending app — or `app:secret:rotate <
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | **Recovered and completed**   | a secret the app still trusts was found, so both sides are re-synced; a half-finished install is finished                                            | done                                                                                 |
 | **Already installed**         | no unconfirmed secret left to recover (or a concurrent run already recovered it)                                                                     | —                                                                                    |
-| **No candidate was accepted** | `FRAMEWORK__APP_SECRET_RECOVERY_FAILED`. Either the app trusts none of Shopware's secrets, or no attempt got a clear answer. Every candidate is kept | re-run the command; if it keeps failing, take a new shop identity as described below |
+| **No candidate was accepted** | `FRAMEWORK__APP_SECRET_RECOVERY_FAILED`. Either the app trusts none of Shopware's secrets, or no attempt got a clear answer. Every candidate is kept | re-run the command; if it keeps failing, a shop copy may have taken over, see below  |
 
 Shopware cannot tell those last two causes apart: an app that refuses a signature answers with a server error just as readily as an app that is simply unreachable. So a failed candidate always walks on to the next one, and a run that exhausts them all reports the same outcome either way — which is why the first response to it is a retry, not a shop-ID change.
 
@@ -107,18 +107,45 @@ Shopware cannot tell those last two causes apart: an app that refuses a signatur
 | 2    | Re-run `bin/console app:install MyApp`; it signs with the unconfirmed secret, then the previous one, until MyApp accepts. |
 | 3    | A fresh secret is committed, and both sides are back **in sync**.                                                         |
 
-## When recovery isn't possible — `app:shop-id:change`
+## Recovering production after a shop copy took over
 
-A recovery that keeps reporting **no candidate was accepted** against a healthy app server means the app trusts none of the secrets Shopware holds, so no re-registration Shopware can sign will be accepted. The usual cause is a **shop clone**:
+A copy of the shop database, for example a staging instance, has the same shop ID and app secrets as production. If the copy registers its apps again under that shop ID, for example after **Move shop permanently**, the apps bind the shop ID to the copy's new secret. Production's requests are then rejected, and `app:install` or `app:secret:rotate` on production reports **no candidate was accepted**, because production holds none of the secrets the app now trusts.
 
-| step | what happens                                                                                                                                                                           |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Production *Shop A* is cloned to *staging* — the clone copies Shop A's shop ID **and** its app secrets.                                                                                |
-| 2    | Staging rotates the secret for MyApp; the app now binds that shop ID to *staging's* new secret.                                                                                        |
-| 3    | Shop A re-runs `app:install MyApp`, but the app trusts only staging's secret, so every candidate is rejected.                                                                          |
-| 4    | Recovery reverts cleanly and reports **no candidate was accepted**, so Shop A runs `bin/console app:shop-id:change reinstall-apps` to take a fresh, distinct identity and re-register. |
+Since Shopware 6.7.18.0, production can take its registration back with the secret the copy got:
 
-This case is genuinely unrecoverable, not a defect: the app keys registration by **shop ID**, and the clone now legitimately owns that ID's secret. No secret Shop A holds can reclaim it — the only correct move is to give Shop A its own identity.
+```bash
+# on the copy: print the secrets production needs, as JSON
+bin/console app:secret:recover --start --app=<app-name> > handover.json
+
+# on production: register with the app again
+bin/console app:secret:recover --finish < handover.json
+```
+
+| option         | where      | what it does                                                                |
+| -------------- | ---------- | --------------------------------------------------------------------------- |
+| `--list`       | copy       | prints every secret the copy holds for the app, with its shop ID and expiry |
+| `--start`      | copy       | prints the secrets production needs, as JSON                                |
+| `--finish`     | production | reads that JSON from standard input and registers with each app again       |
+| `--app=<name>` | copy       | with `--list` or `--start`: the app to recover                              |
+| `--all`        | copy       | with `--list` or `--start`: every app instead of the one named              |
+
+The copy keeps the secret even after it gets a new identity. Before a shop gets a new shop ID or removes its apps (`app:shop-id:change reinstall-apps` or `uninstall-apps`, or `system:setup:staging`), Shopware keeps the secrets of all its apps for 72 hours. It only does this when the shop's stored `APP_URL`, installation path and sales channel domains match where it runs, which is the case after **Move shop permanently**. `--start` prints these kept secrets, or the copy's current ones if it has not changed its shop ID yet.
+
+`--finish` signs a re-registration with each secret in turn and stops at the first one the app accepts. Production gets a new secret, and the copy's secret stops working. Apps built on the official SDKs still accept the copy's secret for 60 seconds after that.
+
+| step | what happens                                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Production *Shop A* is copied to *staging*. The copy has Shop A's shop ID and app secrets.                                            |
+| 2    | Staging picks **Move shop permanently**. MyApp now binds that shop ID to staging's new secret, and rejects Shop A.                    |
+| 3    | Staging runs `app:shop-id:change reinstall-apps`. Shopware keeps staging's secret for 72 hours, then registers staging as a new shop. |
+| 4    | On staging, `app:secret:recover --start --app=MyApp` prints the kept secret.                                                          |
+| 5    | On Shop A, `app:secret:recover --finish` registers again with it. MyApp accepts and gives Shop A a new secret.                        |
+
+::: warning
+The output of `--list` and `--start` contains live app secrets. Anyone who has them can take over production's place at the app until production has registered again. Move them from the copy to production through a password manager, not through chat or email. `--finish` reads them from standard input only, so they stay out of the shell history.
+:::
+
+If the copy no longer has the secret, because it was deleted, more than 72 hours have passed, or it moved to another URL after **Move shop permanently**, production cannot recover on its own. The app operator has to reset the registration after checking which instance is the real shop, or Shop A runs `bin/console app:shop-id:change reinstall-apps` to register as a new shop.
 
 ::: warning
 A cloned shop (for example, a staging instance restored from a production dump) shares the original's shop ID and app secrets. Activate staging mode on the clone before you use it, see [Creating a staging instance](../../../hosting/installation-updates/creating-a-staging-instance.md).
