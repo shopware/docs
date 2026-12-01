@@ -26,10 +26,6 @@ The `fix` commands modify files in place. Run them on a clean Git branch or anot
 Both `fix` commands support `--format` with `summary`, `json`, `github`, `gitlab`, `junit`, and `markdown` reports. When omitted, the format defaults to `summary` locally and is detected in GitHub Actions or GitLab CI.
 
 ```shell
-shopware-cli project fix --dry-run --format json
-```
-
-Use `--timeout` or `SHOPWARE_CLI_QA_TIMEOUT` to limit a fix run. Timeouts are disabled by default; completed changes may remain after interruption. See [Limit QA execution time](./validation.md#limit-qa-execution-time).
 
 ## Automatic refactoring in an upgrade
 
