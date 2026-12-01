@@ -155,7 +155,7 @@ Tab completion for `swx composer <tab>` and `shopware-cli project composer <tab>
 
 ## Admin API
 
-The `project admin-api` command is a pre-authenticated curl wrapper for the Shopware Admin API. Instead of manually handling JWT token generation and headers, this command handles authentication automatically:
+The `project admin-api` command is a curl wrapper for the Shopware Admin API. Instead of manually handling JWT token generation and headers, this command handles authentication automatically:
 
 ```bash
 shopware-cli project admin-api GET /_info/version
