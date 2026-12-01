@@ -26,9 +26,7 @@ shopware-cli project create <folder-name> <version>
 
 The version parameter can be also `latest` for the latest stable version or `dev-trunk` for the latest development version.
 
-New projects include the Security Plugin requirement `store.shopware.com/swagplatformsecurity: >=1.0.26` and the Shopware Store Composer repository at `https://packages.shopware.com`. The generated `APP_SECRET` is stored in `.env.local`, which is ignored by Git, with an empty entry in `.env`. Existing projects are not changed.
-
-Projects created with `--ci github` or `--ci gitlab` include a production asset build job alongside validation.
+New projects include the Shopware Security Plugin by default. When creating a project, you can also choose to generate CI workflow templates.
 
 For older Shopware versions with known security vulnerabilities, it is possible to use `--no-audit` to bypass Composer's security advisory blocking:
 
