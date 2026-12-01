@@ -236,7 +236,7 @@ This runs only `builtin` and `phpstan`. Excluding every selected checker is an e
 
 ### Formatting checks
 
-`extension validate` and `project validate` run Prettier and PHP-CS-Fixer in dry-run mode by default. Formatting findings can cause a previously passing validation or CI job to fail. Run `extension format` or `project format` to apply formatting, or use `--exclude-formatters` to skip both formatting checks:
+`extension validate` and `project validate` run Prettier and PHP-CS-Fixer in dry-run mode by default. Run `extension format` or `project format` to apply formatting, or use `--exclude-formatters` to skip both formatting checks:
 
 ```shell
 shopware-cli extension validate /path/to/your/extension --exclude-formatters
