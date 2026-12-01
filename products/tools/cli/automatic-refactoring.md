@@ -21,12 +21,6 @@ The automatic refactoring tools cover migrations and fixes that Shopware CLI can
 The `fix` commands modify files in place. Run them on a clean Git branch or another working copy so you can review and revert changes.
 :::
 
-## Reports and timeouts
-
-Both `fix` commands support `--format` with `summary`, `json`, `github`, `gitlab`, `junit`, and `markdown` reports. When omitted, the format defaults to `summary` locally and is detected in GitHub Actions or GitLab CI.
-
-```shell
-
 ## Automatic refactoring in an upgrade
 
 Automatic refactoring is one part of an upgrade workflow rather than a complete compatibility check:
