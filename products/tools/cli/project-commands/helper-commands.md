@@ -162,7 +162,7 @@ shopware-cli project admin-api GET /_info/version
 shopware-cli project admin-api POST /api/search/product -d '{"limit":10}'
 ```
 
-It works like curl with the same flags (`-d` for data, `-H` for headers, etc.), but pre-authenticated. This is especially useful for bash scripting and automation where getting curl authentication working can be complex.
+It works like curl with the same flags (`-d` for data, `-H` for headers, etc.). This is especially useful for bash scripting and automation where getting curl authentication working can be complex.
 
 If a shop URL is configured but no Admin API credentials are configured, an interactive command can open a browser for sign-in. Browser sign-in requires Shopware 6.7.15.0 or newer. The CLI saves the session per shop URL and reuses or refreshes it when possible. HTTPS is required except for `localhost`, names ending in `.localhost`, and loopback addresses. For non-interactive use without a saved session, configure Admin API credentials. Other commands using the shared Admin API client can also use browser sessions; `project clear-cache` uses one only when a saved session already exists.
 
