@@ -222,18 +222,30 @@ try {
 
 A missing header or an unknown shop throws a plain `Error`. Answer these cases with 401 as well.
 
-To verify a raw token, for example one that you received in the request body, use `verifyAdministrationAclToken`. It only checks against the secret you pass and throws `AdministrationAclTokenInvalid` if the token is not valid.
+To verify a raw token, for example one that you received in the request body, use `verifyAdministrationAclToken`. It only checks against the secret you pass and throws `AdministrationAclTokenInvalid` if the token is not valid. The `shopSecret` is the secret of the shop, not the `appSecret` of your app configuration.
 
 ```ts
-import { verifyAdministrationAclToken } from '@shopware-ag/app-server-sdk';
+import {
+    getUnverifiedAdministrationAclTokenShopId,
+    verifyAdministrationAclToken,
+} from '@shopware-ag/app-server-sdk';
 
-// shop is the shop of the iss claim of the token, loaded from your shop repository
+const shop = await app.repository.getShopById(
+    getUnverifiedAdministrationAclTokenShopId(token),
+);
+
+if (shop === null) {
+    return new Response('Unauthorized', { status: 401 });
+}
+
 const claims = await verifyAdministrationAclToken(token, {
-    appSecret: shop.getShopSecret(),
+    shopSecret: shop.getShopSecret(),
     shopId: shop.getShopId(),
     appName: 'MyApp',
 });
 ```
+
+`getUnverifiedAdministrationAclTokenShopId()` only reads the `iss` claim to find the shop. It verifies nothing.
 
 </Tab>
 
