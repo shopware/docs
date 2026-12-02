@@ -51,7 +51,7 @@ Other tools support validation or formatting instead:
 - `php-cs-fixer` and `prettier` are used for [formatting](./formatter.md).
 - `phpstan`, `storefront-twig`, and `builtin` report findings during [validation](./validation.md).
 
-Selecting one of these tools with `fix --only` is an error; the command lists the available fixers.
+Selecting one of these tools with `fix --only` is an error; the command lists the available fixers. Prettier and PHP-CS-Fixer also run as dry-run checks during validation by default.
 
 `extension fix` and `project fix` print a `Fixers:` table after running. `invoked` means the fixer was called, but does not guarantee that it analyzed or changed files; `skipped` means it was not selected by `--only` or was removed by `--exclude`. The table is also printed when a fixer returns an execution error, and the command exits with a non-zero status.
 
