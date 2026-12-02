@@ -178,6 +178,25 @@ After deployment completes:
 
 The domain should now serve traffic through the Fastly CDN.
 
+## Step 7: Recompile the Theme
+
+::: warning
+Changing the domain your assets are served from is not a zero-downtime operation. The storefront can render without styling for several minutes after the switch. This is expected and not a fault.
+:::
+
+Theme assets are compiled against the asset URL that was in place at build time. Once the domain changes, the compiled theme still points at the previous location, so the browser requests stylesheets and scripts that are no longer served from there.
+
+Recompile the theme and clear the cache:
+
+```bash
+bin/console theme:compile
+bin/console cache:clear
+```
+
+The storefront renders correctly again once both commands have finished.
+
+On a production shop, plan the domain switch outside peak hours.
+
 ## Troubleshooting
 
 ### DNS Validation Fails During Domain Creation
