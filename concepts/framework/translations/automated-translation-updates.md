@@ -31,16 +31,19 @@ flowchart TD
     C["Crowdin project 'shopware6' at<br/>translate.shopware.com"] -->|"Download translations<br/>daily, 22:00 UTC"| E
     E["Pull request on shopware/translations<br/>(plus updated crowdin-metadata.json)"] -->|"Maintainer review and merge"| F
     F["shopware/translations, branch main"] -->|"Scheduled task using translation.update<br/>daily by default"| G["Your shop<br/>private filesystem"]
+    F -->|"Publish milestone<br/>once per Shopware release"| H["Release package, for example v6.7.16.2"]
+    H -->|"Installations behind the newest minor"| G
 ```
 
 The following table lists where each step of that chain runs and when it is triggered.
 
-| Step                                  | Where it runs                                      | Schedule          |
-| ------------------------------------- | -------------------------------------------------- | ----------------- |
-| Collect source snippets from the code | `shopware/translations`, `update-translations.yml` | Daily, 18:00 UTC  |
-| Upload sources to Crowdin             | `shopware/translations`, `crowdin-upload.yml`      | Daily, 20:00 UTC  |
-| Download translations from Crowdin    | `shopware/translations`, `crowdin-download.yml`    | Daily, 22:00 UTC  |
-| Update the installed translations     | Your installation, `translation.update` task       | Daily, by default |
+| Step                                   | Where it runs                                      | Schedule          |
+| -------------------------------------- | -------------------------------------------------- | ----------------- |
+| Collect source snippets from the code  | `shopware/translations`, `update-translations.yml` | Daily, 18:00 UTC  |
+| Upload sources to Crowdin              | `shopware/translations`, `crowdin-upload.yml`      | Daily, 20:00 UTC  |
+| Download translations from Crowdin     | `shopware/translations`, `crowdin-download.yml`    | Daily, 22:00 UTC  |
+| Publish a package per Shopware release | `shopware/translations`, `publish-milestone.yml`   | Daily, 06:30 UTC  |
+| Update the installed translations      | Your installation, `translation.update` task       | Daily, by default |
 
 ::: info
 Expect roughly one to two workdays between approving a translation in Crowdin and seeing it in a shop: the download
@@ -110,7 +113,19 @@ A maintainer reviews and merges the pull request. Two things need attention duri
   the file in the pull request.
 
 Once the pull request is merged into `main` of `shopware/translations`, the translations are available for download by
-every installation.
+every installation that reads the newest translations.
+
+### Packages for Shopware releases
+
+Every change on `main` is published as a daily package, and the newest one is the "latest" release of the translations
+repository. In addition, the `publish-milestone.yml` workflow publishes one package per Shopware release, for example
+`v6.7.16.2`, and keeps one package per release line, for example `v6.7`, on the newest of them. A release package holds
+the translations at the time its minor was branched off and is never changed afterward.
+
+An installation that is no longer on the newest minor reads the package of its own release instead of `main`, so
+translations approved after its minor was branched off do not reach it. See
+[Translation packages](built-in-translation-system.md#translation-packages) for the rules and for how to choose the
+source.
 
 ## The `translation.update` scheduled task
 
@@ -141,7 +156,7 @@ On every run, the handler refreshes the installed translations of every language
 2. Read the local `crowdin-metadata.lock` file from the private filesystem and restrict the collected locales to the
    ones that are actually installed.
 3. Fetch the remote metadata for those locales and compare their `updatedAt` timestamps.
-4. Download the snippet files of every locale whose remote timestamp is newer and write them to the private
+4. Download the snippet files of every locale whose remote timestamp is different and write them to the private
    filesystem. Locales that are already current are skipped.
 5. Store the new timestamps in `crowdin-metadata.lock`.
 
@@ -157,6 +172,10 @@ rely on one to report what the other did.
 * Outbound HTTPS access from the shop to the configured `repository-url` and `metadata-url`, which point to
   `raw.githubusercontent.com` by default. In an isolated network, mirror the translations repository and override those
   URLs as described in [Configuration override](built-in-translation-system.md#configuration-override).
+  Starting with Shopware 6.7.18.0, the shop also reads `archive-packages-url` on `github.com` once a day to check for a
+  newer minor, and `package-files-url` when it reads a
+  [translation package](built-in-translation-system.md#translation-packages).
+  A shop that overrides `repository_url` or `metadata_url` does neither, unless it also sets `package_files_url`.
 * Write access to the `shopware.filesystem.private` Flysystem adapter, which stores the downloaded files and the
   metadata lock file.
 
@@ -202,11 +221,12 @@ leaves the previous state intact and the next run retries the same locales.
 
 The following table lists the symptoms you are most likely to run into, together with their cause and solution.
 
-| Symptom                                       | Cause and solution                                                                                                                                                                                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The task never runs                           | No background worker is consuming the queue. See [Scheduled Task](../../../guides/hosting/infrastructure/scheduled-task.md)                                                                                                                            |
-| The task runs but nothing changes             | No installed locale has a newer remote `updatedAt` timestamp, the language has `translationAutoUpdate` disabled, or no translation is installed at all. Run `bin/console translation:list` — locales without a **Last update** value are not installed |
-| A translation approved in Crowdin is missing  | The download workflow has not run yet, or its pull request is still open. Check the open pull requests on `shopware/translations`                                                                                                                      |
-| The task fails with a network error           | The shop cannot reach `repository-url` or `metadata-url`. Check outbound HTTPS access or point the URLs at a mirror                                                                                                                                    |
-| A language shows a progress below 100 percent | Strings are translated but not approved, or new source strings were added. Both are resolved in Crowdin                                                                                                                                                |
-| A storefront text is broken after an update   | Most likely a snippet with HTML markup. Report it on [shopware/translations](https://github.com/shopware/translations/issues) and fix it in Crowdin                                                                                                    |
+| Symptom                                        | Cause and solution                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The task never runs                            | No background worker is consuming the queue. See [Scheduled Task](../../../guides/hosting/infrastructure/scheduled-task.md)                                                                                                                                                                                    |
+| The task runs but nothing changes              | No installed locale has a different remote `updatedAt` timestamp, the language has `translationAutoUpdate` disabled, or no translation is installed at all. Run `bin/console translation:list` — locales without a **Last update** value are not installed                                                     |
+| A translation approved in Crowdin is missing   | The download workflow has not run yet, or its pull request is still open. Check the open pull requests on `shopware/translations`. An installation behind the newest minor reads the [package of its own release](built-in-translation-system.md#translation-packages) and does not receive newer translations |
+| The task fails with a network error            | The shop cannot reach `repository-url` or `metadata-url`. Check outbound HTTPS access or point the URLs at a mirror                                                                                                                                                                                            |
+| A language shows a progress below 100 percent  | Strings are translated but not approved, or new source strings were added. Both are resolved in Crowdin                                                                                                                                                                                                        |
+| A storefront text is broken after an update    | Most likely a snippet with HTML markup. Report it on [shopware/translations](https://github.com/shopware/translations/issues) and fix it in Crowdin                                                                                                                                                            |
+| A text shows a raw placeholder after an update | The newest translations contain a change the installed Shopware version does not support. [Use the translations of the installed release](built-in-translation-system.md#use-the-translations-of-the-installed-release)                                                                                        |

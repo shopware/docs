@@ -77,6 +77,78 @@ The output then names the reason, for example, an unreachable manifest or an arc
 each locale.
 See [`archive-manifest-url`](#archive-manifest-url) to point the commands at another archive or to switch the archive off.
 
+## Translation packages
+
+::: info
+Translation packages are used starting with Shopware 6.7.18.0. Packages for Shopware releases exist from 6.7.2.0 on.
+:::
+
+The newest translations follow the development of Shopware. They can contain changes that an older Shopware version
+does not support, for example a renamed placeholder. To give every Shopware version a fitting state, the `translations`
+repository publishes its translations as packages. Each package is a
+[release](https://github.com/shopware/translations/releases) of that repository:
+
+| Package      | Example              | Content                                                                                   |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------- |
+| Daily        | `2026-12-01-c33e3ef` | The newest translations at the time of a change. The newest one is the "latest" release   |
+| Release      | `v6.7.16.2`          | The translations that belong to one Shopware release. It is never changed                 |
+| Release line | `v6.7`               | A copy of the newest release package of that line. It is updated with every newer release |
+
+All patch releases of a minor share the same translations: the state at the time the minor was branched off.
+
+### Which translations does an installation read?
+
+- An installation on the newest minor reads the newest translations, so it receives every update.
+- As soon as a newer minor or major is released, the installation reads the package of its own release and no longer
+  receives newer translations.
+- An installation whose version is no release, for example a development version, always reads the newest translations.
+
+This applies to the Administration, the `translation:*` commands, and the scheduled task. The installation checks once a
+day whether a newer minor is released. Once it knows that it is behind the newest minor, it keeps reading the package
+of its own release and no longer checks. When the check fails before that, it reads the newest translations and checks
+again after 15 minutes.
+
+The package of a Shopware release is published by a daily workflow, so it can be missing for up to a day after the
+release. An installation behind the newest minor cannot install or update translations until its package exists.
+
+An installation with its own `repository_url` or `metadata_url` reads no packages, unless it also sets
+[`package_files_url`](#package-files-url). This keeps a mirror from being bypassed.
+
+### Use the translations of the installed release
+
+An installation on the newest minor can also read the package of its own release, for example, when a text is displayed
+incorrectly after a translation update. In the Administration, open **Settings > Languages** and open the dropdown of
+the **Update all snippets** button. **Load translations of v6.7.x.y** updates all installed translations from the
+release package and keeps reading it. **Load newest translations** switches back.
+
+An installation that has no choice, because it is behind the newest minor or the release package is enforced, shows
+the button without the dropdown.
+
+The Admin API offers the same with `POST /api/_action/translation/source` and the payload
+`{"useReleasePackage": true}`. `GET /api/_action/translation/meta` returns the current source and whether it is
+`selectable`.
+
+To enforce the release package for an installation, set [`use_release_package`](#configuration-override).
+
+### Download a specific package
+
+`translation:download` can load a specific package instead of the newest translations:
+
+```bash
+# the package of a Shopware release
+$ php bin/console translation:download --release=6.7.16.2
+
+# the newest package of a release line
+$ php bin/console translation:download --major=6.7
+
+# a package by its exact name
+$ php bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+Use only one of the three options. When the package cannot be loaded, the command fails and does not download the
+newest translations instead. The options only apply to that run: a later `translation:update` reads the source
+described in [Which translations does an installation read?](#which-translations-does-an-installation-read) again.
+
 ## Language activation
 
 By default, installed translations are automatically activated, making them available for use in Shopware.
@@ -95,6 +167,9 @@ updated. Installing or updating translations will create or update a `crowdin-me
 filesystem which stores the last known update timestamps for each locale.
 This file is used to compare the last update timestamps of installed locales with the ones in the metadata file to
 determine if an update is necessary.
+
+An installation that reads a [translation package](#translation-packages) compares against the metadata of that
+package. A locale is updated when the timestamps differ, so switching the source also updates the installed locales.
 
 ## Loading priority
 
@@ -174,6 +249,40 @@ Another archive must use the format described in [Translations archive](https://
 Set it to `false` to always download the files of each locale.
 A configuration override that changes `repository_url` without setting `archive_manifest_url` also downloads every file
 from that repository, because the shipped archive holds the files of the shipped repository.
+
+---
+
+#### `archive-packages-url`
+
+**Type:** `string`
+**Example:**
+
+```yaml
+archive-packages-url: https://github.com/shopware/translations/releases/download
+```
+
+**Description:**
+The base URL of the [translation packages](#translation-packages). The manifest of a package is read from
+`<archive-packages-url>/<package>/manifest.json`. The check for a newer minor reads the manifests of the release line
+packages from here.
+
+---
+
+#### `package-files-url`
+
+**Type:** `string`
+**Example:**
+
+```yaml
+package-files-url: https://raw.githubusercontent.com/shopware/translations
+```
+
+**Description:**
+The base URL of the single files of a translation package. An installation that reads a package downloads its
+translation files from `<package-files-url>/<package>/translations` and its metadata from
+`<package-files-url>/<package>/crowdin-metadata.json`. Without this URL, the newest translations are always read.
+A configuration override that changes `repository_url` or `metadata_url` without setting `package_files_url` reads no
+packages. To use packages with a mirror, mirror the tags of the translations repository and set `package_files_url`.
 
 ---
 
@@ -274,6 +383,16 @@ Any option left unset falls back to the shipped default. The list options (`plug
 `plugin_mapping`, `languages`) replace the shipped default instead of merging into it, so provide the full list or an
 empty list (`[]`) to clear it. Configuration keys use `snake_case`, whereas the shipped `translation.yaml` uses the
 dash-separated keys documented above. Both describe the same fields.
+
+One option exists only in this section: `use_release_package` makes the installation always read the
+[translation package](#translation-packages) of its own release, also while it is on the newest minor.
+
+```yaml
+# config/packages/translation.yaml
+shopware:
+    translation:
+        use_release_package: true
+```
 
 ### TranslationConfigLoader
 
