@@ -116,6 +116,10 @@ class ModuleController {
 
 </Tabs>
 
+::: info
+The signed query string shows that the request comes from your shop. It does not tell your backend what the current Administration user is allowed to do. For that, use the [Administration ACL token](administration-acl-token.md).
+:::
+
 ## Leave loading state
 
 Because your module is displayed as an iframe in the Administration, Shopware can not easily tell when your module has finished loading. Therefore, your new module will display a loading spinner to signal that your iframe is loading. To leave the loading state, your iframe needs to give a notification when the loading process is done.
