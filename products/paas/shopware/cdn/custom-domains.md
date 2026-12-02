@@ -178,24 +178,67 @@ After deployment completes:
 
 The domain should now serve traffic through the Fastly CDN.
 
-## Step 7: Recompile the Theme
+## CDN Domains
+
+When you run `sw-paas domain create`, the CLI asks which type of domain you are adding:
+
+```text
+   Please select a Domain type
+
+ > 1. Storefront - serves the shop, multiple per application
+   2. CDN - serves the CDN hostname, only one per application
+```
+
+A **CDN** domain serves your shop's assets, and an application can have only one. The DNS setup in Steps 1 to 3 is the same, but what happens after creation is not: Steps 5 and 6 do not apply, and two additional steps do.
+
+### Wait for the domain to become active
+
+Adding or changing a CDN domain takes **10 to 15 minutes**. The workflow includes a deployment of its own, so the domain is not ready when the command returns.
+
+Check the progress:
+
+```bash
+sw-paas domain list
+```
+
+Two columns matter:
+
+- **Domain Status** — `SUCCEEDED` once DNS validation has passed
+- **Status** — `PENDING` while the deployment runs, `RUNNING` once the domain is live
+
+```text
+╭──────────────┬──────────────────────────────┬──────┬───────────────┬─────────╮
+│      ID      │            Domain            │ Type │ Domain Status │ Status  │
+├──────────────┼──────────────────────────────┼──────┼───────────────┼─────────┤
+│ 6f89859e-... │ cdn.my-shop.example.com      │ CDN  │ SUCCEEDED     │ PENDING │
+╰──────────────┴──────────────────────────────┴──────┴───────────────┴─────────╯
+```
+
+Wait until **Status** shows `RUNNING` before continuing.
+
+### Recompile the theme
 
 ::: warning
-Changing the domain your assets are served from is not a zero-downtime operation. The storefront can render without styling for several minutes after the switch. This is expected and not a fault.
+**Once the domain reaches `RUNNING`, your storefront will most likely lose its styling.** The shop renders as unstyled HTML until you recompile the theme. There is currently no way to avoid this gap, so plan the change outside peak hours.
+
+Theme assets are compiled against the asset URL that was in place when they were built. As soon as the new CDN domain starts serving, the compiled theme still points at the old location.
 :::
 
-Theme assets are compiled against the asset URL that was in place at build time. Once the domain changes, the compiled theme still points at the previous location, so the browser requests stylesheets and scripts that are no longer served from there.
+Open an exec session against your application:
 
-Recompile the theme and clear the cache:
+```bash
+sw-paas exec --new
+```
+
+You are now inside the container. Recompile the theme there:
 
 ```bash
 bin/console theme:compile
-bin/console cache:clear
 ```
 
-The storefront renders correctly again once both commands have finished.
+One exec session is enough. The compiled assets are shared across all replicas.
 
-On a production shop, plan the domain switch outside peak hours.
+The storefront renders correctly again once the command has finished.
 
 ## Troubleshooting
 
