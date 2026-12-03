@@ -21,10 +21,10 @@ Configure the allowed file types and the largest file in `config/packages/shopwa
 
 <<< @/docs/snippets/config/product_documents.yaml
 
-| Setting              | Default                             | Description                                                                  |
-| -------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `allowed_extensions` | `pdf`, `docx`, `jpg`, `jpeg`, `png` | File types a document can have. Your list replaces the default.              |
-| `max_file_size`      | `20M`                               | Largest file of a document, in bytes or with a unit such as `K`, `M` or `G`. |
+| Setting              | Default                   | Description                                                                  |
+| -------------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| `allowed_extensions` | PDF, DOCX, JPG, JPEG, PNG | File types a document can have. Your list replaces the default.              |
+| `max_file_size`      | `20M`                     | Largest file of a document, in bytes or with a unit such as `K`, `M` or `G`. |
 
 Shopware keeps only the file types that public media accepts, `shopware.filesystem.allowed_extensions`.
 To allow a file type that public media doesn't accept, add it to both lists.
