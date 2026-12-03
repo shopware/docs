@@ -164,6 +164,8 @@ erDiagram
 Clients read the documents of a product in these ways:
 
 * The Store API route `/store-api/product/{productId}/documents` returns them with the file of the requested language in `media`.
+* Store API requests that load `documents.translations` on a product get the translations of every language.
+  Each translation carries its `languageId`, which shows the language of its file.
 * The Storefront shows them in a tab of the product description and reviews element.
 
 The following section is a detailed understanding on category.
