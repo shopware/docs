@@ -68,9 +68,9 @@ Clear the cache after the change.
 While logging is on:
 
 - The storefront sets the cookie `cookie-consent-id`. The banner lists it as a technically required cookie. Its lifetime is `retention_days`, and every decision renews it.
-- The banner configuration changes when you turn logging on or off. Visitors see the banner once more, so their decision gets logged.
+- Visitors see the banner once more after you turn logging on, so their decision gets logged.
 
-While logging is off, the storefront sends no request and sets no `cookie-consent-id` cookie. `/store-api/cookie-groups` does not list this cookie then, so headless frontends can skip the request too.
+While logging is off, the storefront sends no request and sets no `cookie-consent-id` cookie. `/store-api/cookie-groups` does not list this cookie then, so headless frontends can skip the request too. When you turn logging off, visitors keep their decision and do not see the banner again. The storefront only removes the `cookie-consent-id` cookie.
 
 ## Storages
 
@@ -113,6 +113,12 @@ class ExampleConsentLogStorage implements CookieConsentLogStorageInterface
         // Store the banner configuration. A known hash keeps its first snapshot.
     }
 
+    public function getSnapshotJson(string $configHash): ?string
+    {
+        // Return the stored snapshot as a JSON object, or null if there is no snapshot for this hash
+        return null;
+    }
+
     public function cleanup(\DateTimeInterface $before): void
     {
         // Delete the decisions recorded before $before
@@ -151,7 +157,7 @@ The task cleans every storage, not only the one that is selected. So the retenti
 The retention period is a decision of the shop owner.
 
 ::: warning
-When you change the storage, the existing records are not moved to the new storage. Each storage keeps its own records, and the cleanup task deletes them after the retention period.
+When you change the storage, the existing records are not moved to the new storage. Each storage keeps its own records, and the cleanup task deletes them after the retention period. The export reads only the selected storage, so it does not contain the records of a previous storage. While `log_storage` is `none`, the export is empty.
 :::
 
 ## Rate limiting
@@ -175,7 +181,7 @@ shopware:
 
 ## Export
 
-Export the log with this command. It writes JSON or CSV to standard output:
+Export the log of the selected storage with this command. It writes JSON or CSV to standard output:
 
 ```bash
 bin/console cookie:consent:export --from=2026-01-01 --to=2026-07-01 --format=csv > consents.csv
@@ -187,10 +193,50 @@ bin/console cookie:consent:export --from=2026-01-01 --to=2026-07-01 --format=csv
 | `--to`               | Decisions recorded before this date and time, now by default               |
 | `--sales-channel-id` | Only decisions of this sales channel                                       |
 | `--format`           | `json` (default) or `csv`                                                  |
+| `--snapshots`        | Export the banner snapshots of these decisions instead of the decisions    |
 
 The command writes errors to standard error, so they do not end up in the exported file.
 
-The export contains the decisions. To show the banner that a visitor saw, find the snapshot with the `configHash` of the decision: in the table `cookie_consent_config_snapshot`, or in `cookie-consent/snapshots/<configHash>.json`.
+Without `--snapshots`, the command exports the decisions, one per JSON object or CSV row. With `--snapshots`, it exports the banner snapshots that these decisions refer to, once per `configHash`. To get both, run the command twice with the same range:
+
+```bash
+bin/console cookie:consent:export --from=2026-01-01 --to=2026-07-01 --format=csv > consents.csv
+bin/console cookie:consent:export --from=2026-01-01 --to=2026-07-01 --format=csv --snapshots > snapshots.csv
+```
+
+As JSON, the snapshots are one object, keyed by `configHash`. Each value is the stored snapshot, or `null` if the storage has no snapshot for this hash:
+
+```json
+{
+    "9b1f0c4d2a7e4b8f8e6d3c2b1a0f9e8d": {
+        "configHash": "9b1f0c4d2a7e4b8f8e6d3c2b1a0f9e8d",
+        "cookieGroups": [
+            {
+                "technicalName": "cookie.groupComfortFeatures",
+                "name": "Comfort features",
+                "isRequired": false,
+                "entries": [
+                    { "cookie": "youtube-video", "name": "YouTube video", "value": "1", "expiration": 30, "hidden": false },
+                    { "cookie": "wishlist-enabled", "name": "Wishlist", "value": "1", "expiration": 30, "hidden": false }
+                ]
+            }
+        ],
+        "createdAt": "2026-07-01T08:30:00.000+00:00"
+    }
+}
+```
+
+The example shortens `cookieGroups` to one group.
+
+As CSV, every cookie of a snapshot is one row:
+
+```csv
+configHash,createdAt,groupTechnicalName,groupName,groupDescription,groupIsRequired,cookie,cookieName,cookieDescription,cookieExpiration,cookieHidden
+9b1f0c4d2a7e4b8f8e6d3c2b1a0f9e8d,2026-07-01T08:30:00.000+00:00,cookie.groupComfortFeatures,"Comfort features",,0,youtube-video,"YouTube video",,30,0
+9b1f0c4d2a7e4b8f8e6d3c2b1a0f9e8d,2026-07-01T08:30:00.000+00:00,cookie.groupComfortFeatures,"Comfort features",,0,wishlist-enabled,Wishlist,,30,0
+```
+
+To show the banner that a visitor saw, filter the snapshot rows by the `configHash` of the decision. A hidden cookie was not listed in the banner.
 
 ## Extension events
 
