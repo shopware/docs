@@ -32,7 +32,7 @@ To allow a file type that public media doesn't accept, add it to both lists.
 A plugin can change the allowed file types as well, with the `ProductDocumentAllowedExtensionsEvent`.
 The event receives the list from `shopware.yaml`, and `setAllowedExtensions()` changes it.
 
-Shopware checks the files whenever a document is saved, through the Administration or the Admin API.
+Shopware checks the files whenever a document is saved, through the Administration or the Admin API, and when the file of a document is replaced in the media library.
 A file has to exist, be public, be stored in the shop, and stay within both settings.
 Otherwise, the request fails with one of these error codes:
 
@@ -56,7 +56,9 @@ To allow larger files, raise `max_file_size`, the PHP limits and the web server 
 ## Unused files
 
 The media library has a default folder for document files, "Product Document Media".
-The scheduled task `product_document.media.cleanup` runs once a month and deletes files from that folder that no document uses and that are older than a day.
+The scheduled task `product_document.media.cleanup` runs once a month and deletes files from that folder that no product document or other entity uses and that were uploaded more than a day ago.
+A link to a file, for example in a product description, doesn't count as a use.
+Keep such files in another folder.
 
 To keep these files, deactivate the task:
 
