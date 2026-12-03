@@ -152,9 +152,9 @@ erDiagram
     }
 ```
 
-* **Languages**: The title and the file fall back separately from the requested language to the default language, like other [translated fields](../../framework/translations/plain-vs-translated-fields.md).
+* **Languages**: A document needs a title and a file in the default language.
+  In other languages, the title and the file fall back separately from the requested language to the default language, like other [translated fields](../../framework/translations/plain-vs-translated-fields.md).
   A version in another language can have its own title and keep the default-language file, or the other way round.
-  Give every document a version in the default language, because all other languages fall back to it.
 * **Variants**: `product.documents` is inherited from the parent product.
   A variant without documents of its own shows the documents of its parent.
   Once a variant has documents of its own, they replace the documents of the parent.
@@ -164,8 +164,7 @@ erDiagram
 Clients read the documents of a product in these ways:
 
 * The Store API route `/store-api/product/{productId}/documents` returns them with the file of the requested language in `media`.
-  Documents with a private file are left out.
-* Store API requests that load `documents.translations` on a product get only the translations of the requested language chain that have a public file.
+* Store API requests that load `documents.translations` on a product get the translations of every language.
   Each translation carries its `languageId`, which shows the language of its file.
 * The Storefront shows them in a tab of the product description and reviews element.
 

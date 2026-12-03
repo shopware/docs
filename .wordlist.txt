@@ -305,6 +305,7 @@ DIC
 DIC EntityRepository
 DNF
 DNS
+DOCX
 DOM
 DOMPurify
 DS

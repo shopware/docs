@@ -21,10 +21,10 @@ Configure the allowed file types and the largest file in `config/packages/shopwa
 
 <<< @/docs/snippets/config/product_documents.yaml
 
-| Setting              | Default                             | Description                                                                  |
-| -------------------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `allowed_extensions` | `pdf`, `docx`, `jpg`, `jpeg`, `png` | File types a document can have. Your list replaces the default.              |
-| `max_file_size`      | `20M`                               | Largest file of a document, in bytes or with a unit such as `K`, `M` or `G`. |
+| Setting              | Default                   | Description                                                                  |
+| -------------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| `allowed_extensions` | PDF, DOCX, JPG, JPEG, PNG | File types a document can have. Your list replaces the default.              |
+| `max_file_size`      | `20M`                     | Largest file of a document, in bytes or with a unit such as `K`, `M` or `G`. |
 
 Shopware keeps only the file types that public media accepts, `shopware.filesystem.allowed_extensions`.
 To allow a file type that public media doesn't accept, add it to both lists.
@@ -32,7 +32,7 @@ To allow a file type that public media doesn't accept, add it to both lists.
 A plugin can change the allowed file types as well, with the `ProductDocumentAllowedExtensionsEvent`.
 The event receives the list from `shopware.yaml`, and `setAllowedExtensions()` changes it.
 
-Shopware checks the files whenever a document is saved, through the Administration or the Admin API.
+Shopware checks the files whenever a document is saved, through the Administration or the Admin API, and when the file of a document is replaced in the media library.
 A file has to exist, be public, be stored in the shop, and stay within both settings.
 Otherwise, the request fails with one of these error codes:
 
