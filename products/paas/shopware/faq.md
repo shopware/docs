@@ -412,7 +412,7 @@ The same distinction applies to vault secrets: type `buildenv` for build time, t
 
 Yes. Define additional Symfony Messenger transports in a separate config file, not in `operator.yaml`, which is managed by `shopware/k8s-meta`. See [Split message queues](./guides/message-queues.md).
 
-### What IP addresses does PaaS use for outbound traffic of your applications?
+### What IP addresses does PaaS use for outbound traffic from your applications?
 
 Outbound (egress) traffic from Shopware running in PaaS to the internet currently originates from the same three static IP addresses (AWS `eu-central-1` region):
 
