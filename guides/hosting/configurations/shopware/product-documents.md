@@ -56,9 +56,7 @@ To allow larger files, raise `max_file_size`, the PHP limits and the web server 
 ## Unused files
 
 The media library has a default folder for document files, "Product Document Media".
-The scheduled task `product_document.media.cleanup` runs once a month and deletes files from that folder that no product document or other entity uses and that were uploaded more than a day ago.
-A link to a file, for example in a product description, doesn't count as a use.
-Keep such files in another folder.
+The scheduled task `product_document.media.cleanup` runs once a month and deletes files from that folder that no document uses and that are older than a day.
 
 To keep these files, deactivate the task:
 

@@ -164,9 +164,6 @@ erDiagram
 Clients read the documents of a product in these ways:
 
 * The Store API route `/store-api/product/{productId}/documents` returns them with the file of the requested language in `media`.
-  Documents with a private file are left out.
-* Loaded as the `documents` association of a product, the documents aren't filtered: documents with a private file are included, and their `translations` come in every language.
-  `media` stays empty there, so use the route to show documents to customers.
 * The Storefront shows them in a tab of the product description and reviews element.
 
 The following section is a detailed understanding on category.
