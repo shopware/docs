@@ -356,7 +356,7 @@ There is no single migration command, and the approach is project-specific. In o
 2. **Create the project and application** and get an empty deployment running, so you know the platform side works before you move any data. See [Quickstart](./get-started/quickstart.md).
 3. **Import the database** through the CLI tunnel: `sw-paas open service --service database --port 3306`, then restore your dump against the local port with any MySQL client.
 4. **Import media through Shopware** — the Admin media manager for small volumes, or the Shopware API at scale. Object storage cannot be written from outside the container, so there is no `s3 sync` shortcut.
-5. **Reindex and verify.** Run `bin/console dal:refresh:index --use-queue`, then check the storefront, the admin, payment and any integration that talks to an external system from the [egress IP addresses](#what-ip-addresses-does-paas-use-for-outbound-traffic).
+5. **Reindex and verify.** Run `bin/console dal:refresh:index --use-queue`, then check the storefront, the admin, payment and any integration that talks to an external system from the [egress IP addresses](#what-ip-addresses-does-paas-use-for-outbound-traffic-from-your-applications).
 
 **Plan the media step first.** It is usually the longest part of a migration and the most frequently underestimated. Run the whole sequence once against a development application and measure how long media import takes before committing to a go-live date.
 
