@@ -95,6 +95,12 @@ $ bin/console [command] [parameters]
 | :---------------------- | :----------------------------------------------- |
 | `config:dump-reference` | Dumps the default configuration for an extension |
 
+### Cookie
+
+| Command                 | Description                                                                              |
+| :---------------------- | :--------------------------------------------------------------------------------------- |
+| `cookie:consent:export` | Exports the recorded cookie consent decisions, or their banner snapshots, as JSON or CSV |
+
 ### Customer
 
 | Command                         | Description                    |
