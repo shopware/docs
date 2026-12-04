@@ -25,7 +25,7 @@ Two routes, both in [Adding users to the Organization](./guides/adding-users.md)
 Email-based invitations are not supported yet. Both routes require the new user to already have an account and to install the CLI first, because they are identified by their `sub` rather than by an email address. Invitation by email is planned.
 :::
 
-Roles exist at organization, project and application level, so an agency or an extension vendor can be given access to a single application rather than the whole organization.
+Roles exist at organization, project, and application level, so an agency or an extension vendor can be given access to a single application rather than the whole organization.
 
 ### How does the platform get access to my repository?
 
@@ -90,7 +90,7 @@ The available number depends on the booked plan for your organization. For what 
 
 They are two separate steps with two separate lifecycles, and understanding the split is what makes controlled releases possible.
 
-A **build** turns a commit into a runnable image. It installs Composer dependencies, compiles assets and produces an artifact that is stored and kept. Builds are where most of the time goes and where most failures happen, and they do not touch your running application at all.
+A **build** turns a commit into a runnable image. It installs Composer dependencies, compiles assets, and produces an artifact that is stored and kept. Builds are where most of the time goes and where most failures happen, and they do not touch your running application at all.
 
 A **deployment** takes an existing build and puts it live. It runs your database migrations, then rolls the new version out. This is the part that affects production.
 
@@ -162,7 +162,7 @@ Steps 2 and 4 are mandatory. Skipping them does not produce an error — it prod
 
 Yes. The CLI runs non-interactively and authenticates machine-to-machine, so builds and deployments can be triggered from any pipeline.
 
-Authenticate with a **service account**, not a personal access token — a personal token carries the full permissions of the person who created it, while a service account is scoped to the grants you give it. Creating service accounts, grants and tokens is covered in [Account](./fundamentals/account.md#service-accounts).
+Authenticate with a **service account**, not a personal access token — a personal token carries the full permissions of the person who created it, while a service account is scoped to the grants you give it. Creating service accounts, grants, and tokens is covered in [Account](./fundamentals/account.md#service-accounts).
 
 Note the scoping caveat documented there: a strictly scoped token should address resources with `--organization-id`, `--project-id` and `--application-id`, because the name-based options resolve through list API calls that the token may not be permitted to make.
 
@@ -172,7 +172,7 @@ A worked pipeline example (GitHub Actions, GitLab CI) is not yet part of this do
 
 ### Can my build contact external services?
 
-Yes. Builds run as regular Docker builds and can contact external endpoints when required, for example configured Composer repositories.
+Yes. Builds run as regular Docker builds and can contact external endpoints when required, for example, configured Composer repositories.
 
 ### Can I promote a development application to production myself?
 
@@ -200,7 +200,7 @@ There is no automated compatibility check. An extension must support S3-compatib
 
 ### How do I check whether an extension is actually installed and active?
 
-A successful deployment does not confirm this. A green deployment means the build, the migrations, the deployment helper and the rollout all succeeded — it does not tell you what happened to an individual extension.
+A successful deployment does not confirm this. A green deployment means the build, the migrations, the deployment helper, and the rollout all succeeded — it does not tell you what happened to an individual extension.
 
 To check, open a session and use the Shopware console:
 
@@ -214,7 +214,7 @@ bin/console plugin:list
 The mechanism is the deployment helper's `state: remove`, documented under [Removing an extension](../../../guides/hosting/installation-updates/deployments/deployment-helper/extensions.md#removing-an-extension). What is specific to PaaS Native is that it takes **two deployments, in this order**:
 
 1. **Uninstall.** Set the extension's state to `remove` in `.shopware-project.yml`, push, and run `sw-paas application update`. Confirm with `bin/console plugin:list` that it is uninstalled.
-2. **Remove the code.** Run `composer remove <vendor>/<plugin>`, delete the override entry, push and deploy again.
+2. **Remove the code.** Run `composer remove <vendor>/<plugin>`, delete the override entry, push, and deploy again.
 
 **The order cannot be reversed.** An extension's uninstall routine is part of its own code. If you delete the package first, that routine no longer exists, and Shopware is left holding a registered extension it cannot load plus data it has no instructions for removing. Nothing fails visibly at the time — the problem usually surfaces during a later, unrelated upgrade.
 
@@ -234,7 +234,7 @@ This behavior is intentional. Runtime extension management is deliberately disab
 
 To use the in-app extension store, the `SwagExtensionStore` plugin must be installed via Composer. Once this extension is installed, the Shopware Admin can connect to the extension store and allow in-app purchases.
 
-## Data, backups and recovery
+## Data, backups, and recovery
 
 ### Can I access the database directly?
 
@@ -260,11 +260,19 @@ Backups are retained for **7 days**, for both databases and object storage bucke
 
 You can restore a database to any point in time between five minutes ago and seven days ago. For object storage, the recovery point objective is approximately 30 minutes, so the most recent state available for restore may be up to 30 minutes before the incident.
 
+### When is my database patched, and can I choose the time?
+
+Each database cluster has a weekly **maintenance window** in which minor engine upgrades and operating system patches are applied when one is pending. By default, a new application gets a fixed 30-minute slot between **02:00 and 05:00 UTC**, so not all databases are patched at once.
+
+**You can pick your own window** with `services.mysql.maintenance_window` in [`application.yaml`](./fundamentals/application-yaml.md#servicesmysqlmaintenance_window). It must last at least 30 minutes and must not overlap the backup window of 01:00–02:00 UTC. Omitting the field keeps the window the application already has.
+
+Maintenance can cause a brief interruption or a failover of the database. See [Databases](./resources/databases.md#maintenance-window).
+
 ### Who performs a restore — can I do it myself?
 
 It depends on which kind of restore you need.
 
-**Snapshots are self-service.** You can create, list, download and restore your own snapshots with the `sw-paas snapshot` commands. A snapshot contains the database and the object storage content of a deployment, which makes it the right tool for taking a restore point before a risky change. See [Snapshots](./fundamentals/snapshots.md).
+**Snapshots are self-service.** You can create, list, download, and restore your own snapshots with the `sw-paas snapshot` commands. A snapshot contains the database and the object storage content of a deployment, which makes it the right tool for taking a restore point before a risky change. See [Snapshots](./fundamentals/snapshots.md).
 
 **Point-in-time recovery from platform backups is performed by Shopware.** Open a support ticket stating the application and the target point in time.
 
@@ -298,7 +306,7 @@ Yes, entirely. Nothing about running on PaaS Native puts your shop behind a door
 
 **Your data is yours on demand.** `sw-paas snapshot create` followed by `sw-paas snapshot download-url` gives you an archive with your database dump and both object storage buckets, in standard formats. Self-service, whenever you want it, no ticket and no notice period.
 
-The one platform-specific piece is configuration. A codebase prepared for PaaS Native pulls in the `shopware/k8s-meta` package, which wires up object storage, cache, cluster mode and production settings for this environment. Running somewhere else means swapping that for the equivalent configuration there — a known, bounded piece of work.
+The one platform-specific piece is configuration. A codebase prepared for PaaS Native pulls in the `shopware/k8s-meta` package, which wires up object storage, cache, cluster mode, and production settings for this environment. Running somewhere else means swapping that for the equivalent configuration there — a known, bounded piece of work.
 
 We would rather keep your business by being worth staying on than by making it hard to leave.
 
@@ -313,7 +321,7 @@ We would rather keep your business by being worth staying on than by making it h
 
 Then create the domain with `sw-paas domain create`, deploy to activate it, and associate it with your storefront in the Shopware Admin.
 
-The exact record values, the ownership challenge format and `dig` commands to verify propagation are in [CDN](./cdn/index.md#custom-domains).
+The exact record values, the ownership challenge format, and `dig` commands to verify propagation are in [CDN](./cdn/index.md#custom-domains).
 
 ### Can I redirect www to my apex domain?
 
@@ -330,11 +338,11 @@ Less than people expect. It stays a normal Shopware project — the changes are 
 **Two files you add:**
 
 - `composer require shopware/k8s-meta` brings the platform configuration — S3 filesystems, Redis cache and sessions, cluster mode, disabled admin worker, JSON logging to stderr. See [K8s Meta Package](./fundamentals/k8s-meta.md).
-- `application.yaml` at the project root declares your PHP version, environment variables and services. See [Application YAML](./fundamentals/application-yaml.md).
+- `application.yaml` at the project root declares your PHP version, environment variables, and services. See [Application YAML](./fundamentals/application-yaml.md).
 
 **Three habits you change:**
 
-- **Extensions are installed through Composer only.** Plugin management in the Admin is not available, because every instance has to be identical and stateless.
+- **Extensions are installed through Composer only.** Plugin management in the Admin is not available because every instance has to be identical and stateless.
 - **Nothing writes to local disk.** Anything that stores files must go through Shopware's filesystem abstraction onto S3. This is usually the real work in a migration, and it applies to your own code and to any extension you depend on.
 - **Check your extensions support S3-based storage** before you commit to them. There is no automated compatibility check.
 
@@ -348,9 +356,9 @@ There is no single migration command, and the approach is project-specific. In o
 2. **Create the project and application** and get an empty deployment running, so you know the platform side works before you move any data. See [Quickstart](./get-started/quickstart.md).
 3. **Import the database** through the CLI tunnel: `sw-paas open service --service database --port 3306`, then restore your dump against the local port with any MySQL client.
 4. **Import media through Shopware** — the Admin media manager for small volumes, or the Shopware API at scale. Object storage cannot be written from outside the container, so there is no `s3 sync` shortcut.
-5. **Reindex and verify.** Run `bin/console dal:refresh:index --use-queue`, then check the storefront, the admin, payment and any integration that talks to an external system from the [egress IP addresses](#what-ip-addresses-does-paas-use-for-outbound-traffic).
+5. **Reindex and verify.** Run `bin/console dal:refresh:index --use-queue`, then check the storefront, the admin, payment, and any integration that talks to an external system from the [egress IP addresses](#what-ip-addresses-does-paas-use-for-outbound-traffic-from-your-applications).
 
-**Plan the media step first.** It is usually the longest part of a migration and the most frequently underestimated. Run the whole sequence once against a development application and measure how long media import takes before committing to a go-live date.
+**Plan the media step first.** It is usually the longest part of a migration and the most frequently underestimated. Run the whole sequence at once against a development application and measure how long a media import takes before committing to a go-live date.
 
 :::info
 This is an outline, not a procedure. A detailed migration guide is in preparation. Until it is published, plan the migration with your implementation partner or your contact at Shopware.
@@ -366,7 +374,7 @@ Secrets are stored in the PaaS secret store and can be applied at the organizati
 
 **CDN:** the Fastly configuration is managed by the platform, and a maintained set of default VCL snippets is deployed automatically. You can add your own VCL snippets from your repository using `services.fastly.snippets_path`, and optionally disable the defaults. See [Fastly Snippets](./cdn/fastly-snippets.md).
 
-**Database:** the MySQL version is configurable in [`application.yaml`](./fundamentals/application-yaml.md). Other database parameters are managed by the platform and cannot be customized.
+**Database:** the MySQL version and the maintenance window are configurable in [`application.yaml`](./fundamentals/application-yaml.md#servicesmysql). Other database parameters are managed by the platform and cannot be customized.
 
 ### Can I purge the CDN cache without deploying new code?
 
@@ -378,7 +386,7 @@ sw-paas application deploy create
 
 This redeploys the same build and runs the CDN purge action. A full cache purge also runs after every composable frontend deployment. See [Composable Frontends](./composable-frontends/index.md#fastly).
 
-This behavior is specific to composable frontends. For Shopware storefronts, Fastly is fully integrated and cache invalidation is handled automatically by the platform — see [CDN](./cdn/index.md#integration).
+This behavior is specific to composable frontends. For Shopware storefronts, Fastly is fully integrated, and cache invalidation is handled automatically by the platform — see [CDN](./cdn/index.md#integration).
 
 ### Why does search return no results after I enable OpenSearch?
 
@@ -404,7 +412,7 @@ The same distinction applies to vault secrets: type `buildenv` for build time, t
 
 Yes. Define additional Symfony Messenger transports in a separate config file, not in `operator.yaml`, which is managed by `shopware/k8s-meta`. See [Split message queues](./guides/message-queues.md).
 
-### What IP addresses does PaaS use for outbound traffic?
+### What IP addresses does PaaS use for outbound traffic from your applications?
 
 Outbound (egress) traffic from Shopware running in PaaS to the internet currently originates from the same three static IP addresses (AWS `eu-central-1` region):
 
@@ -413,6 +421,16 @@ Outbound (egress) traffic from Shopware running in PaaS to the internet currentl
 - `18.159.165.194`
 
 These addresses are currently stable, so you can safely allowlist them in external systems (for example, to grant PaaS access to an ERP system or other third-party services).
+
+### What IP addresses does PaaS use for outbound traffic for its API?
+
+Outbound (egress) traffic from our API to the internet currently originates from the same three static IP addresses (AWS `eu-central-1` region):
+
+- `18.198.87.172`
+- `3.68.178.187`
+- `63.176.11.113`
+
+These addresses are currently stable, so you can safely allowlist them in external systems (for instance, the firewall in front of your git repository).
 
 ### Can I protect an application with basic auth?
 
@@ -461,11 +479,11 @@ Pages served from the CDN cache never reach PHP, so neither Blackfire nor Tidewa
 
 No. Managed load testing is not part of the platform, and Shopware does not run load tests on your behalf.
 
-**Load testing your own application before going live is strongly recommended**, and it is your responsibility. Your traffic profile, catalogue size and custom code determine how the application behaves under load, and only a test against your own shop will show that.
+**Load testing your own application before going live is strongly recommended**, and it is your responsibility. Your traffic profile, catalogue size, and custom code determine how the application behaves under load, and only a test against your own shop will show that.
 
 Run load tests against a non-production application rather than your live shop, and tell us in advance when you plan a test at significant volume so that we are not responding to it as an incident. For traffic peaks you can plan for, such as a campaign or Black Friday, let us know early, so capacity can be reviewed.
 
-## Availability, incidents and maintenance
+## Availability, incidents, and maintenance
 
 ### Where does Shopware's responsibility end and mine begin?
 
@@ -485,17 +503,17 @@ Shopware aims to achieve or exceed a **Monthly Uptime Percentage of 99.9%** for 
 
 Three scoping points are worth knowing before you rely on the figure:
 
-- **Production only.** Development, staging and sandbox environments are excluded, as are your own code, your configuration and third-party extensions.
+- **Production only.** Development, staging, and sandbox environments are excluded, as are your own code, your configuration, and third-party extensions.
 - **The shop, not the tooling.** The target covers the Production Environment serving traffic. The CLI, deployment pipelines, provisioning, logging and monitoring access, backup and restore tools and the database tunnel are explicitly *not* covered by it (Clause 2.3).
 - **It starts at go-live.** Uptime measurement and service credits apply from the point you have notified Shopware in writing of your productive go-live (Clause 3.1).
 
 ### What happens if the availability target is missed?
 
-Service Credits apply, calculated as a percentage of the Hosting Fees for the affected month. The scale, the claim procedure and the deadlines are set out in [Clause 3 of the Supplementary Agreement](https://www.shopware.com/en/legal/paas-native/) — talk to your contact at Shopware if you think a claim applies.
+Service Credits apply, calculated as a percentage of the Hosting Fees for the affected month. The scale, the claim procedure, and the deadlines are set out in [Clause 3 of the Supplementary Agreement](https://www.shopware.com/en/legal/paas-native/) — talk to your contact at Shopware if you think a claim applies.
 
 ### How and when is the platform patched?
 
-Updating the hosting and platform infrastructure is Shopware's responsibility. Patching is **continuous and risk-based** rather than tied to a fixed cycle: the need for updates is assessed on an ongoing basis against criticality, available patches and impact on security, stability and operation.
+Updating the hosting and platform infrastructure is Shopware's responsibility. Patching is **continuous and risk-based** rather than tied to a fixed cycle: the need for updates is assessed on an ongoing basis against criticality, available patches, and impact on security, stability, and operation.
 
 Security-relevant assessment is not deferred to a scheduled maintenance date.
 
@@ -503,15 +521,15 @@ Updating the Shopware software and your own application remains your responsibil
 
 ### How much notice do I get for maintenance?
 
-Routine, required and scheduled maintenance is announced **at least 7 days in advance** at [status.shopware.com](https://status.shopware.com/) or in writing, and is capped at **no more than eight hours per month in total**. Announced maintenance within that cap is excluded from the uptime calculation.
+Routine, required, and scheduled maintenance is announced **at least 7 days in advance** at [status.shopware.com](https://status.shopware.com/) or in writing, and is capped at **no more than eight hours per month in total**. Announced maintenance within that cap is excluded from the uptime calculation.
 
-Emergency maintenance — security-critical measures, patches or changes to mitigate acute risks or stabilize operations — may be carried out with shorter notice or none.
+Emergency maintenance — security-critical measures, patches, or changes to mitigate acute risks or stabilize operations — may be carried out with shorter notice or none.
 
 Subscribe on the status page so the announcements reach you.
 
 ### How will I know about a platform incident?
 
-[status.shopware.com](https://status.shopware.com/) is the official channel for operational communication. Four services are tracked separately — SaaS Infrastructure, SaaS Application, PaaS Native Infrastructure and PaaS Native Application — and you can subscribe to updates there.
+[status.shopware.com](https://status.shopware.com/) is the official channel for operational communication. Four services are tracked separately — SaaS Infrastructure, SaaS Application, PaaS Native Infrastructure, and PaaS Native Application — and you can subscribe to updates there.
 
 Proactive individual notification within a fixed time window is not part of the service. Response times for incidents you report through the ticket system are defined by your support plan.
 
@@ -535,7 +553,7 @@ Include the trace ID if you have one — it is the fastest route to the cause.
 
 ### Is the problem in my application or on the platform?
 
-As a rule of thumb, **HTTP 500 errors** almost always originate in application code or extensions, while **502, 503 and 504 errors** are more likely to be infrastructure-related. The logs in Grafana usually confirm which it is. If in doubt, raise a ticket and we will classify it.
+As a rule of thumb, **HTTP 500 errors** almost always originate in application code or extensions, while **502, 503, and 504 errors** are more likely to be infrastructure-related. The logs in Grafana usually confirm which it is. If in doubt, raise a ticket and we will classify it.
 
 ### How does the platform scale when my application gets busy?
 
@@ -549,7 +567,7 @@ For peaks you can plan for, such as a campaign or Black Friday, tell us in advan
 
 Sustained consumption above your plan, not busy days.
 
-The measured resources are compute in vCPU, memory in GB RAM, and database capacity in ACU — each assessed separately, for production only. Assessment is based on the **average over a three-month evaluation period**, so short-term load peaks, seasonal peaks and campaigns do not in themselves trigger overage; they matter only in so far as they move that average.
+The measured resources are compute in vCPU, memory in GB RAM, and database capacity in ACU — each assessed separately, for production only. Assessment is based on the **average over a three-month evaluation period**, so short-term load peaks, seasonal peaks, and campaigns do not in themselves trigger overage; they matter only in so far as they move that average.
 
 Your own resource base is the one agreed in your contract — that is where to check what you are entitled to, not a public plan page. If you are consistently above it rather than spiking, that is a sizing conversation; talk to your contact at Shopware. [Clause 5 of the Supplementary Agreement](https://www.shopware.com/en/legal/paas-native/) sets out how overage is determined and billed.
 
@@ -575,11 +593,11 @@ The authoritative and complete list of subprocessors is maintained in your data 
 
 ### How will I be informed about a personal data breach?
 
-Notification obligations for personal data breaches follow the GDPR and the terms of your data processing agreement, including the statutory deadlines. This is separate from the operational incident communication described under [Availability, incidents and maintenance](#availability-incidents-and-maintenance).
+Notification obligations for personal data breaches follow the GDPR and the terms of your data processing agreement, including the statutory deadlines. This is separate from the operational incident communication described under [Availability, incidents, and maintenance](#availability-incidents-and-maintenance).
 
 ### How does Shopware handle a security incident?
 
-Every incident is also assessed for security relevance. Where exposure of customer data, loss of data integrity or unauthorized access cannot be ruled out, the incident is handled as a security incident: Shopware's Information Security Officer is involved immediately, the Data Protection Officer where applicable, and evidence is preserved before remediation.
+Every incident is also assessed for security relevance. Where exposure of customer data, loss of data integrity, or unauthorized access cannot be ruled out, the incident is handled as a security incident: Shopware's Information Security Officer is involved immediately, the Data Protection Officer where applicable, and evidence is preserved before remediation.
 
 Security incidents are treated at the highest severity level and follow Shopware's information security management process. Root cause analysis and a documented review after the event are mandatory at that level.
 
@@ -587,13 +605,13 @@ Security incidents are treated at the highest severity level and follow Shopware
 
 Shopware holds an **ISO 27001** certification and a **SOC 2 Type I** report, and the platform runs on AWS and Fastly, which carry their own certifications for the infrastructure layer.
 
-If you are completing a security review, ask for the **scope statement** rather than just the certificate — that is what tells you which operations and services are covered. Certificates, scope statements and current reports are available through the [Shopware Trust Center](https://www.shopware.com/en/shopware-trust-center/) or your contact at Shopware.
+If you are completing a security review, ask for the **scope statement** rather than just the certificate — that is what tells you which operations and services are covered. Certificates, scope statements, and current reports are available through the [Shopware Trust Center](https://www.shopware.com/en/shopware-trust-center/) or your contact at Shopware.
 
 ### Can I run my own penetration test or vulnerability scan?
 
-Penetration tests against your own publicly reachable application are possible **after prior coordination with Shopware**. Scope, timing, source addresses and test methods must be agreed in advance.
+Penetration tests against your own publicly reachable application are possible **after prior coordination with Shopware**. Scope, timing, source addresses, and test methods must be agreed in advance.
 
-Continuous automated vulnerability scanning is permitted only against publicly reachable endpoints of your own application, and only where it does not affect the security, stability or availability of the platform. Installing your own agents or gaining direct access to the infrastructure is not possible.
+Continuous automated vulnerability scanning is permitted only against publicly reachable endpoints of your own application, and only where it does not affect the security, stability, or availability of the platform. Installing your own agents or gaining direct access to the infrastructure is not possible.
 
 ## Working with the CLI
 
