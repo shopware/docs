@@ -77,10 +77,10 @@ If your custom domain is an Apex record (e.g., `example.com`), you need to confi
 To prove that you own the domain, add the following `TXT` record to your DNS zone:
 
 ```dns
-_shopware-challenge.<domain> IN TXT "shopware-challenge=<organization id>"
+_shopware-challenge.<domain> IN TXT "<your-org-id>"
 ```
 
-Replace `<domain>` with your domain and `<organization ID>` with your organization ID from `sw-paas org list`.
+Replace `<domain>` with your domain and `<your-org-id>` with your organization ID from `sw-paas org list`.
 
 Example with the following setup:
 
@@ -91,7 +91,7 @@ Example with the following setup:
 Create the following record in the DNS zone `example.com`:
 
 ```dns
-_shopware-challenge.example.com.  IN  TXT  "shopware-challenge=abc123"
+_shopware-challenge.example.com.  IN  TXT  "abc123"
 ```
 
 ::: info
@@ -205,7 +205,7 @@ The domain should now serve traffic through the Fastly CDN.
 
 4. **Verify organization ID**
    - Run `sw-paas org list` to confirm your organization ID
-   - Ensure the TXT record value exactly matches: `shopware-challenge=<your-org-id>`
+   - Ensure the TXT record value exactly matches: `<your-org-id>`
 
 5. **Check for typos**
    - Verify the domain name is spelled correctly
