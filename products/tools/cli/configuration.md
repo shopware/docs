@@ -41,4 +41,4 @@ Project configuration also supports a local override. Its path is derived from t
 
 New configuration files created by `project config init`, `project create`, the development-environment TUI, or `extension config init` are written to the preferred `.config/` paths. Existing files are updated in their resolved location.
 
-For migration instructions, see the [Shopware CLI project-config ADR](https://github.com/shopware/shopware-cli/blob/main/docs/adr/0002-project-config-dot-config.md#migration).
+For migration instructions, see the [Shopware CLI project-config ADR](https://github.com/shopware/shopware-cli/blob/main/docs/adr/2026-08-18-project-config.md#migration).

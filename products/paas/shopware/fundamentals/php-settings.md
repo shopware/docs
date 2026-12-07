@@ -14,7 +14,7 @@ Among other parameters, you can configure the following using environment variab
 - `PHP_MAX_UPLOAD_SIZE`: post_max_size
 - `PHP_MAX_EXECUTION_TIME`: max_execution_time
 
-For the exhaustive list, please refer to this [page](https://github.com/shopware/docker/blob/main/fpm/rootfs/usr/local/etc/php/conf.d/docker.ini).
+For the exhaustive list, please refer to this [page](https://github.com/shopware/docker/blob/main/v1/fpm/rootfs/usr/local/etc/php/conf.d/docker.ini).
 
 ## Note
 
