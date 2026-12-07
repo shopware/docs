@@ -12,7 +12,7 @@ Start with [Install & Configure](./install-configure.md) for the test workspace 
 
 ## Configure a consumer project
 
-Install the ATS release or PR build containing this feature. The package does not load your project's environment or copy this repository's Playwright configuration. Load your environment as usual, then configure the exported worker option in your own `playwright.config.ts`:
+Install ATS 12.27.0 or later. The package does not load your project's environment or copy this repository's Playwright configuration. Load your environment as usual, then configure the exported worker option in your own `playwright.config.ts`:
 
 ```ts
 import { defineConfig, devices } from '@playwright/test';
@@ -124,10 +124,6 @@ Direct Admin API writes and custom cleanup remain the responsibility of the test
 
 The first tax returned by the backend remains the default when test data needs a tax. It is not necessarily the shop's standard rate. Override the `Tax` fixture when exact tax semantics matter. Browsing with a project-provided or anonymous customer does not require a tax record merely to construct the base fixtures.
 
-## Verification and integration
+## Verify your target shop
 
-The committed local regressions cover domain resolution, credential selection, customer ownership and teardown, locale diagnostics, basic auth, routing before/after login, generated-mode compatibility and borrowed-channel cleanup guards. These use local stubs, not proof of compatibility with a deployed shop.
-
-CI contains explicit existing-storefront steps for the Shopware version matrix and SaaS, in addition to the normal generated-mode runs. Check those steps after changing the package; a green generated-mode run does not establish existing-mode compatibility.
-
-When integrating changes such as worker channel deletion or shard-derived IDs, retain this ownership distinction: a generated channel may be owned by the fixture, while the resolved existing channel must never be deleted by fixture teardown. Verify the target shop's version, permissions, custom theme and workflows on a development or staging environment before choosing its smoke coverage.
+Verify the target shop's version, permissions, custom theme and workflows on a development or staging environment before choosing its smoke coverage.
