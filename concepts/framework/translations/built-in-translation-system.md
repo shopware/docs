@@ -68,9 +68,9 @@ together with a `manifest.json` that names the archive and its SHA-256 checksum.
 The commands read the manifest of the latest release, download the archive, and write only the configured files of the
 requested locales.
 
-An installation that reads a [translation package](#translation-packages), which is the default for a Shopware release,
-takes the archive of that package instead. The commands then read its manifest from
-`<archive-packages-url>/<package>/manifest.json`, see [`archive-packages-url`](#archive-packages-url).
+An installation that sets `archive_manifest_url` reads a [translation package](#translation-packages) only when it also
+sets [`package_files_url`](#package-files-url). The commands then take the archive of that package instead and read its
+manifest from `<archive-packages-url>/<package>/manifest.json`, see [`archive-packages-url`](#archive-packages-url).
 
 The commands download the files of each locale one by one when the archive cannot be used.
 The output then names the reason, for example, an unreachable manifest or an archive that does not match its checksum.
@@ -104,7 +104,7 @@ All patch releases of a minor share the same translations: the state at the time
 
 - An installation of a Shopware release reads the package of its own release by default. It does not receive
   translations that were changed after its minor was branched off.
-- An installation whose version is no release, for example a development version, always reads the newest translations.
+- An installation whose version is not a release, for example a development version, always reads the newest translations.
 
 This applies to the Administration, the `translation:*` commands, and the scheduled task. An installation that read the
 newest translations before is moved to the package of its release by the next translation update.
@@ -118,26 +118,38 @@ its own package is published.
 When the translations repository cannot be reached, the installation keeps its release package and never reads the
 newest translations instead.
 
-An installation with its own `repository_url` or `metadata_url` reads no packages, unless it also sets
-[`package_files_url`](#package-files-url). This keeps a mirror from being bypassed.
+An installation with its own `repository_url`, `metadata_url` or `archive_manifest_url` reads no packages, unless it
+also sets [`package_files_url`](#package-files-url). This keeps a mirror from being bypassed.
 
 ### Use the newest translations on a release
 
 A release package is never changed, so a translation that is corrected or completed later does not reach an
 installation that reads it. To receive such changes, an installation of a Shopware release can read the newest
 translations instead. In the Administration, open **Settings > Languages** and open the dropdown of the
-**Update all snippets** button. **Load newest translations** updates all installed translations from the newest
-translations and keeps reading them. **Load translations of v6.7.x.y** switches back to the release package.
+**Update all snippets** button. **Always use newest translations** updates all installed translations from the newest
+translations and keeps reading them. **Always use translations of v6.7.x.y** switches back to the release package.
+The source the installation already reads is disabled in the dropdown.
 
 The newest translations can contain changes the installed Shopware version does not support. Switch back to the release
 package when a text is displayed incorrectly afterward.
 
-An installation that has no choice, because its version is no release or the release package is enforced, shows the
-button without the dropdown.
+An installation that has no choice shows the button without the dropdown. This is the case when its version is not a
+release, when the release package is enforced, or when it reads no packages because of its own `repository_url`,
+`metadata_url` or `archive_manifest_url`.
 
 The Admin API offers the same with `POST /api/_action/translation/source` and the payload
 `{"useReleasePackage": false}`. `GET /api/_action/translation/meta` returns the current source and whether it is
 `selectable`.
+
+Without the Administration, set the system config behind this choice. It applies from the next translation update on:
+
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
+
+The `--json` option is required, because the value is stored as a string otherwise and has no effect.
+Setting `use_release_package: false` in the configuration is not the same: that option only enforces the release
+package when it is `true`.
 
 To enforce the release package for an installation, set [`use_release_package`](#configuration-override).
 
@@ -260,6 +272,8 @@ Another archive must use the format described in [Translations archive](https://
 Set it to `false` to always download the files of each locale.
 A configuration override that changes `repository_url` without setting `archive_manifest_url` also downloads every file
 from that repository, because the shipped archive holds the files of the shipped repository.
+An installation that sets `archive_manifest_url` reads no [translation packages](#translation-packages), unless it also
+sets [`package_files_url`](#package-files-url).
 
 ---
 
@@ -275,8 +289,10 @@ archive-packages-url: https://github.com/shopware/translations/releases/download
 **Description:**
 The base URL of the [translation packages](#translation-packages). The manifest of a package is read from
 `<archive-packages-url>/<package>/manifest.json`. It is read by `translation:download` with `--release`, `--major` or
-`--package`, and by `translation:download` and `translation:install --all` on an installation that reads a package.
-A configuration override that changes `repository_url` or `metadata_url` does not change this URL, so these commands
+`--package`, and by `translation:download` and `translation:install --all` on an installation that reads a package and
+sets `archive_manifest_url`.
+A configuration override that changes `repository_url`, `metadata_url` or `archive_manifest_url` does not change this
+URL, so these commands
 still read `github.com` unless `archive_packages_url` is set as well.
 
 ---
@@ -295,10 +311,13 @@ The base URL of the single files of a translation package. An installation that 
 translation files from `<package-files-url>/<package>/translations` and its metadata from
 `<package-files-url>/<package>/crowdin-metadata.json`. The installation also checks there whether the package of its
 release is published. Without this URL, the newest translations are always read.
-A configuration override that changes `repository_url` or `metadata_url` without setting `package_files_url` reads no
-packages. To use packages with a mirror, mirror the tags of the translations repository and set `package_files_url`.
-Mirror the release manifests and archives as well and set [`archive_packages_url`](#archive-packages-url) to them,
-because the archive of a package is not read from `package_files_url`.
+A configuration override that changes `repository_url`, `metadata_url` or `archive_manifest_url` without setting
+`package_files_url` reads no packages. To use packages with a mirror, mirror the tags of the translations repository and
+set `package_files_url`.
+When the mirror also serves the archive download, or `translation:download` is used with `--release`, `--major` or
+`--package`, mirror the release manifests and archives as well and set
+[`archive_packages_url`](#archive-packages-url) to them, because the archive of a package is not read from
+`package_files_url`.
 
 ---
 
