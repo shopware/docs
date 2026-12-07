@@ -76,9 +76,9 @@ Use the environment configuration mechanism provided by your hosting or developm
 Changing a variable for one terminal command does not change the environment of an already running web server or message worker.
 Ensure that web requests, CLI commands, and workers involved in the scenario use the intended settings.
 
-Restart long-running processes after changing their flag configuration.
-An already booted application keeps its compiled service container until it is rebooted or replaced.
-If your deployment sets `APP_BUILD_DIR`, use a separate build directory for each major-flag configuration.
+When changing individual flags that affect container compilation, such as `LONGRUNNING_ENVIRONMENT`, clear and rebuild the service-container cache with the intended settings before restarting long-running processes.
+Restart long-running processes after changing their flag configuration; restarting alone does not necessarily rebuild the compiled container.
+If your deployment sets `APP_BUILD_DIR`, use a separate build directory for each tested flag configuration, or rebuild it when switching.
 
 Check the migration instructions for any additional cache or asset build steps required by the feature.
 Check that your test bootstrap or job configuration does not override the flag state you intended to exercise.
