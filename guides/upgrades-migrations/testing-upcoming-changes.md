@@ -59,11 +59,12 @@ CACHE_REWORK=1
 This lets you investigate cache behavior without enabling all implemented 6.8 changes.
 Follow the [HTTP cache documentation](../../concepts/framework/http_cache.md) and [caching policy guide](../hosting/performance/caches.md#http-caching-policies) for configuration and migration details.
 
-You can also exclude a feature from a combined major run while investigating a blocker:
+You can also disable an individual behavior in a combined major run while investigating a blocker.
+For example, to keep proportional cart taxes disabled:
 
 ```dotenv
 V6_8_0_0=1
-CACHE_REWORK=0
+PROPORTIONAL_CART_TAXES=0
 ```
 
 Record that exclusion as outstanding preparation work.
