@@ -175,12 +175,12 @@ rely on one to report what the other did.
   Starting with Shopware 6.7.18.0, a shop on a Shopware release reads its
   [translation package](built-in-translation-system.md#translation-packages) from `package-files-url`, which also points
   to `raw.githubusercontent.com` by default.
-  A shop that overrides `repository_url`, `metadata_url` or `archive_manifest_url` does not, unless it also sets
-  `package_files_url`.
+  A shop that overrides `repository_url` or `metadata_url`, or sets an `archive_manifest_url` outside the releases of
+  the translations repository, does not, unless it also sets `package_files_url`.
   This does not hold for `archive-packages-url` on `github.com`: `translation:download --release`, `--major` and
   `--package` read it in every shop, and so do `translation:download` and `translation:install --all` in a shop that
-  sets `archive_manifest_url` together with `package_files_url`. Override `archive_packages_url` as well to keep these
-  commands on a mirror.
+  reads a package and sets `archive_manifest_url`. Override `archive_packages_url` as well to keep these commands on a
+  mirror.
 * Write access to the `shopware.filesystem.private` Flysystem adapter, which stores the downloaded files and the
   metadata lock file.
 
