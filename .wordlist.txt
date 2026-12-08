@@ -2090,6 +2090,7 @@ statesfacade
 statusCode
 stderr
 stdin
+stdio
 stdout
 stemmer
 stemmers
@@ -2187,6 +2188,7 @@ typehinted
 ui
 umask
 un
+unary
 uncomment
 uncommenting
 uncompiled
