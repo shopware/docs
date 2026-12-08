@@ -21,6 +21,10 @@ Custom domains allow you to serve your Shopware shop through your own branded do
 
 **Important:** DNS records must be configured and fully propagated **before** creating the domain in the PaaS platform. The domain creation process validates all DNS records in real-time and will fail if they are not correctly configured.
 
+::: warning
+**Adding or changing a CDN domain breaks the theme on your application until you recompile it.** The storefront renders as unstyled HTML from the moment the new domain goes live until you run `bin/console theme:compile`. There is currently no way to avoid this gap, so plan the change outside peak hours and be ready to run the command. See [Recompile the theme after a CDN domain change](#optional-recompile-the-theme-after-a-cdn-domain-change).
+:::
+
 ## Quick Reference: DNS Records
 
 | Record Type | For Apex Domains | For Non-Apex Domains | Target                 | Count | Purpose                                |
@@ -140,7 +144,18 @@ Once DNS records are configured and propagated, create the domain using the CLI:
 sw-paas domain create
 ```
 
-You can attach multiple domains to a single shop by running this command for each domain.
+The CLI asks which type of domain you are adding:
+
+```text
+   Please select a Domain type
+
+ > 1. Storefront - serves the shop, multiple per application
+   2. CDN - serves the CDN hostname, only one per application
+```
+
+A **Storefront** domain serves the shop, and an application can have several. A **CDN** domain serves your shop's assets, and an application can have only one.
+
+You can attach multiple storefront domains to a single shop by running this command for each domain.
 
 ::: warning
 **Active DNS Validation:** The platform performs real-time validation of your DNS configuration during domain creation. The following checks must pass:
@@ -152,7 +167,9 @@ You can attach multiple domains to a single shop by running this command for eac
 If validation fails, verify your DNS configuration and wait for propagation before retrying.
 :::
 
-## Step 5: Deploy Application
+## Step 5: Deploy Application (Storefront Domains Only)
+
+A CDN domain triggers its own deployment, so skip this step and continue with [Recompile the theme after a CDN domain change](#optional-recompile-the-theme-after-a-cdn-domain-change).
 
 After successful domain creation, trigger an application deployment to activate the domain:
 
@@ -168,7 +185,9 @@ sw-paas application update
 
 You may use the same commit to trigger a deployment.
 
-## Step 6: Configure in Shopware
+## Step 6: Configure in Shopware (Storefront Domains Only)
+
+A CDN domain is not associated with a storefront, so skip this step and continue with [Recompile the theme after a CDN domain change](#optional-recompile-the-theme-after-a-cdn-domain-change).
 
 After deployment completes:
 
@@ -178,22 +197,13 @@ After deployment completes:
 
 The domain should now serve traffic through the Fastly CDN.
 
-## CDN Domains
+## Optional: Recompile the Theme After a CDN Domain Change
 
-When you run `sw-paas domain create`, the CLI asks which type of domain you are adding:
+Applies to CDN domains only.
 
-```text
-   Please select a Domain type
-
- > 1. Storefront - serves the shop, multiple per application
-   2. CDN - serves the CDN hostname, only one per application
-```
-
-A **CDN** domain serves your shop's assets, and an application can have only one. The DNS setup in Steps 1 to 3 is the same, but what happens after creation is not: Steps 5 and 6 do not apply, and two additional steps do.
+Adding or changing a CDN domain can take **up to 10 to 15 minutes**, often less. The workflow includes a deployment of its own, so the domain is not ready when the command returns.
 
 ### Wait for the domain to become active
-
-Adding or changing a CDN domain takes **10 to 15 minutes**. The workflow includes a deployment of its own, so the domain is not ready when the command returns.
 
 Check the progress:
 
@@ -219,10 +229,10 @@ Wait until **Status** shows `RUNNING` before continuing.
 ### Recompile the theme
 
 ::: warning
-**Once the domain reaches `RUNNING`, your storefront will most likely lose its styling.** The shop renders as unstyled HTML until you recompile the theme. There is currently no way to avoid this gap, so plan the change outside peak hours.
-
-Theme assets are compiled against the asset URL that was in place when they were built. As soon as the new CDN domain starts serving, the compiled theme still points at the old location.
+**Once the domain reaches `RUNNING`, the theme on your application is broken.** The storefront renders as unstyled HTML, and it stays that way until you recompile the theme. This is not a transient state that resolves on its own.
 :::
+
+Theme assets are compiled against the asset URL that was in place when they were built, so the compiled theme still points at the old location until you rebuild it.
 
 Open an exec session against your application:
 
@@ -273,6 +283,36 @@ The storefront renders correctly again once the command has finished.
    - Verify the domain name is spelled correctly
    - Ensure no extra spaces or characters in DNS records
 
+### Storefront Renders Without Styling After a CDN Domain Change
+
+**Symptoms:**
+
+- The shop loads but has no CSS: plain HTML, unstyled text, no layout
+- Images and assets are missing or return 404
+- Started immediately after a CDN domain was added or changed
+
+**Cause:**
+
+Theme assets are compiled against the asset URL in place when they were built. A new CDN domain changes that URL, so the compiled theme still points at the old location. This is expected and does not resolve on its own.
+
+**Solution:**
+
+Recompile the theme:
+
+```bash
+sw-paas exec --new
+```
+
+Then, inside the container:
+
+```bash
+bin/console theme:compile
+```
+
+One exec session is enough. The compiled assets are shared across all replicas, and the storefront renders correctly again once the command has finished.
+
+See [Recompile the theme after a CDN domain change](#optional-recompile-the-theme-after-a-cdn-domain-change).
+
 ### Domain Created But Not Serving Traffic
 
 **Symptoms:**
@@ -284,11 +324,11 @@ The storefront renders correctly again once the command has finished.
 **Solutions:**
 
 1. **Verify deployment completed**
-   - Check that Step 4 deployment finished successfully
+   - Check that the Step 5 deployment finished successfully
    - Run `sw-paas application deploy get` to check application status
 
 2. **Check Shopware configuration**
-   - Ensure domain is associated with a storefront in Shopware admin (Step 5)
+   - Ensure domain is associated with a storefront in Shopware admin (Step 6)
    - Verify sales channel configuration
 
 3. **Clear caches**
