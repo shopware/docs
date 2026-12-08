@@ -558,6 +558,7 @@ KMS
 KV
 Kibana
 Kubernetes
+LD
 LLM
 LLMs
 LOCALAPPDATA
@@ -1772,6 +1773,7 @@ memoized
 mercure
 mergeWith
 metapackage
+microdata
 middleware
 middlewares
 minPurchase
