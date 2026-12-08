@@ -182,7 +182,7 @@ Let's take a closer look at the functions of the entity indexer class.
     * This function is called when a full entity indexing was requested. This is for example the case if the console command `bin/console dal:refresh:index` is used or if a user of the Administration requested an update of all indexes in the settings.
       It should generate a list of messages for all records which are indexed by this indexer.
       In the example documentation above, the customer entity should be indexed.
-      Therefore, the `Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory` is used to fetch customer ids in batches.
+      Therefore, the `Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory` is used to fetch customer IDs in batches.
       The `limit` argument of `createIterator()` controls the batch size, while `$offset` records where processing should resume.
     * Treat `$offset` as an opaque continuation token: pass it unchanged to `IteratorFactory::createIterator()` and pass `$iterator->getOffset()` unchanged into `EntityIndexingMessage`, as shown above.
       The token has the shape `array{offset: int|string|null}|null`; do not cast or increment its `offset` entry.
