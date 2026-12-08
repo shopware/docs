@@ -180,7 +180,16 @@ Let's take a closer look at the functions of the entity indexer class.
     * This function has to be implemented as well. An indexer which does not decorate another indexer throws a `DecorationPatternException` here, like the indexers in the Shopware core do.
 * `public function iterate(?array $offset): ?EntityIndexingMessage`:
     * This function is called when a full entity indexing was requested. This is for example the case if the console command `bin/console dal:refresh:index` is used or if a user of the Administration requested an update of all indexes in the settings.
-    It should generate a list of messages for all records which are indexed by this indexer. In the example documentation above, the customer entity should be indexed. Therefore, the `Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory` is used to fetch customer ids. The offset is used to reduce the amount of data which is processed at once.
+      It should generate a list of messages for all records which are indexed by this indexer.
+      In the example documentation above, the customer entity should be indexed.
+      Therefore, the `Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory` is used to fetch customer ids in batches.
+      The `limit` argument of `createIterator()` controls the batch size, while `$offset` records where processing should resume.
+    * Treat `$offset` as an opaque continuation token: pass it unchanged to `IteratorFactory::createIterator()` and pass `$iterator->getOffset()` unchanged into `EntityIndexingMessage`, as shown above.
+      The token has the shape `array{offset: int|string|null}|null`; do not cast or increment its `offset` entry.
+    * With either the `v6.8.0.0` or `PERFORMANCE_TWEAKS` feature flag enabled, new indexing runs use hexadecimal UUID cursors for entities whose only primary key is a UUID `id` column and which have no auto-increment field.
+      This becomes the default in Shopware 6.8.
+      Previously queued integer row offsets remain supported.
+      Update all indexing workers before starting runs that produce UUID cursors.
 * `public function update(EntityWrittenContainerEvent $event): ?EntityIndexingMessage`:
     * This function is called when entities are updated over the DAL. This function should react to the provided entity written events and generate a list of messages which has to be processed by the `handle` function. In the example implementation above, we get all customer identifiers that have been updated by `$updates = $event->getPrimaryKeys(CustomerDefinition::ENTITY_NAME);`. A closer look at the `EntityWrittenContainerEvent` class is also good idea. It is for example possible to filter the updated customer by the updated column. For example if you only need to index customers with a changed firstname. It is always a good idea to filter the entities as much as possible to save performance.
     * The `update()` can also be used to update data that has always to be changed synchronously.
