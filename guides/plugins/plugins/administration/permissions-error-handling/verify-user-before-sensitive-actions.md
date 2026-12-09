@@ -13,7 +13,7 @@ The `userVerificationService` is available from Shopware 6.7.18.0.
 
 ## Overview
 
-Some actions in the Administration should only run after the current user has proven their identity again, for example changing users, roles, or access keys. The Admin API rejects these "writes" unless the request carries a verified token.
+Some actions in the Administration should only run after the current user has proven their identity again, for example changing users, roles, or access keys. The Admin API rejects these writes unless the request carries a verified token.
 
 The `userVerificationService` asks the user for that proof and hands you an API context with the verified token. It works for both kinds of sessions:
 
