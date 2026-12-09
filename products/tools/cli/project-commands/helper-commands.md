@@ -2,7 +2,8 @@
 nav:
   title: Helper Commands
   position: 5
-
+meta:
+  description: Shopware CLI helper commands cover project creation, Docker development, asset builds, workers, Admin API access, validation, diagnostics, and configuration.
 ---
 
 # Helper Commands
@@ -24,6 +25,8 @@ shopware-cli project create <folder-name> <version>
 ```
 
 The version parameter can be also `latest` for the latest stable version or `dev-trunk` for the latest development version.
+
+New projects include the Shopware Security Plugin by default. When creating a project, you can also choose to generate CI workflow templates.
 
 For older Shopware versions with known security vulnerabilities, it is possible to use `--no-audit` to bypass Composer's security advisory blocking:
 
@@ -150,14 +153,16 @@ Tab completion for `swx composer <tab>` and `shopware-cli project composer <tab>
 
 ## Admin API
 
-The `project admin-api` command is a pre-authenticated curl wrapper for the Shopware Admin API. Instead of manually handling JWT token generation and headers, this command handles authentication automatically:
+The `project admin-api` command is a curl wrapper for the Shopware Admin API. Instead of manually handling JWT token generation and headers, this command handles authentication automatically:
 
 ```bash
 shopware-cli project admin-api GET /_info/version
 shopware-cli project admin-api POST /api/search/product -d '{"limit":10}'
 ```
 
-It works like curl with the same flags (`-d` for data, `-H` for headers, etc.), but pre-authenticated. This is especially useful for bash scripting and automation where getting curl authentication working can be complex.
+It works like curl with the same flags (`-d` for data, `-H` for headers, etc.). This is especially useful for bash scripting and automation where getting curl authentication working can be complex.
+
+Configure your Admin API credentials to use the command with pre-authentication. Alternatively, with Shopware 6.7.15.0 or newer, you can sign in interactively through your browser. Browser sign-in is the default when Admin API credentials are not configured.
 
 To extract the JWT token for use in other scripts:
 
@@ -190,14 +195,14 @@ shopware-cli project validate --only phpstan,eslint
 # Exclude specific validation tools
 shopware-cli project validate --exclude eslint
 
-# Validate the project in place instead of copying it to a temporary directory
-shopware-cli project validate --no-copy
+# Check announced changes in the next Shopware major
+shopware-cli project validate --check-against next-major --only phpstan
 
 # Restrict extension discovery to custom/* directories
 shopware-cli project validate --local-only
 ```
 
-`--only` and `--exclude` accept comma-separated checker names. Without `--only`, exclusions apply to all checkers; when both flags are supplied, exclusions apply to the selected set. Unknown names, exclusions outside that set, and empty final selections fail before tool setup or copying. Tools without validation support, such as `prettier` or `rector`, cannot be selected.
+`--only` and `--exclude` accept comma-separated checker names. Without `--only`, exclusions apply to all checkers; when both flags are supplied, exclusions apply to the selected set. Unknown names, exclusions outside that set, and empty final selections fail before tool setup. Prettier and PHP-CS-Fixer run as formatting checks by default; use `--exclude-formatters` to skip them. Tools without validation support, such as `rector`, cannot be selected.
 
 The built-in checker, `builtin`, runs metadata and structure checks for each eligible extension, applying its own validation ignores. Use `--only builtin` to run these checks alone. The legacy `sw-cli` alias is accepted with a deprecation warning. Reports include checker invocation statuses; `invoked` means the checker was called, but does not guarantee that it analyzed files or produced findings. Use `--verbose` to see source directories, extension names, and external tool commands and arguments.
 
@@ -234,23 +239,3 @@ shopware-cli project config init
 This generates a basic configuration file for your Shopware project. Shop URL and Admin API credentials are written under `environments.local` (omit `-e`/`--env` on other project commands to target it). The file is also referenced in development environment setup and deployment configurations.
 
 Top-level `url` and `admin_api` keys are deprecated: config files that still use them keep working, but the CLI logs a deprecation warning telling you to move these values under `environments`.
-
-## Generate JWT secret
-
-:::danger
-**Deprecated:** `shopware-cli project generate-jwt` is deprecated and planned to be removed in October 2026. The command remains functional during the deprecation window.
-:::
-
-```bash
-shopware-cli project generate-jwt <path-to-project>
-```
-
-Generates new JWT secret keys (private and public) and stores them in `<path-to-project>/config/jwt/`. Shopware 6.5 and 6.6 sign JWT tokens with these keys and create them during `system:install` by default, so you only need this command to create them yourself. Shopware 6.7 and later does not use these keys: JWT tokens are signed with the `APP_SECRET` environment variable (at least 32 characters), so this command is not needed.
-
-Output as environment variables:
-
-```bash
-shopware-cli project generate-jwt --env
-```
-
-This outputs keys as `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` environment variables (base64-encoded), useful for CI/CD environments.

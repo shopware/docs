@@ -14,6 +14,9 @@ For a guided local upgrade, use [`shopware-cli project upgrade`](../../products/
 
 ## Scope of this section
 
+For preparation work you can complete on Shopware 6.7, start with [Preparing for Shopware 6.8](./preparing-for-shopware-6-8.md).
+See [Testing upcoming changes with feature flags](./testing-upcoming-changes.md) to evaluate implemented changes before upgrading.
+
 Upgrades typically fall into one of these categories:
 
 * **APIs**: HTTP/API contract changes.

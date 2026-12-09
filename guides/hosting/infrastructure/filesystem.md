@@ -77,8 +77,6 @@ shopware:
         # adapter-specific options
 ```
 
-<!-- {"WATCHER_URL":"https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Framework/Resources/config/packages/shopware.yaml","WATCHER_HASH":"183f85ba8f15e8e7d0006b70be20940f","WATCHER_CONTAINS":"filesystem"} -->
-
 ### Avoiding repetition with YAML anchors
 
 If multiple filesystems share the same backend, define the configuration once with a YAML anchor (`&name`) and reference it (`*name`) everywhere else. This is the recommended way to move all public-facing files to one bucket:
@@ -450,6 +448,22 @@ shopware:
   filesystem:
     batch_write_size: 250
 ```
+
+### Disable last-modified version strategy for theme assets
+
+By default, Shopware appends a `?{timestamp}` cache-busting suffix to every theme asset URL by reading the file's last modified time from the filesystem. On remote filesystems such as S3 or GCS (Google Cloud Storage), this can trigger a filesystem metadata call per asset path on cache miss (for example, after a cache flush).
+
+When the default `SeedingThemePathBuilder` is active — which is the case unless you have explicitly changed `storefront.theme.theme_path_builder_id` — this timestamp suffix is redundant. The path builder already rotates the asset path on every theme compilation, which is the actual cache-invalidation event. You can disable the last-modified lookups entirely:
+
+```yaml
+# config/packages/shopware.yaml
+shopware:
+  filesystem:
+    theme:
+      use_last_modified_version_strategy: false
+```
+
+The option defaults to `true`, so existing installations are unaffected. Set it to `false` on shops with a remote theme filesystem to eliminate the extra metadata calls.
 
 ### Add your own adapter
 

@@ -2,7 +2,8 @@
 nav:
   title: Automatic Refactoring
   position: 5002
-
+meta:
+  description: Shopware CLI automates refactoring with extension fix and project fix, using Rector, ESLint, Stylelint, and XML-to-YAML conversion for plugin configuration.
 ---
 
 # Automatic Refactoring
@@ -50,7 +51,7 @@ Other tools support validation or formatting instead:
 - `php-cs-fixer` and `prettier` are used for [formatting](./formatter.md).
 - `phpstan`, `storefront-twig`, and `builtin` report findings during [validation](./validation.md).
 
-Selecting one of these tools with `fix --only` is an error; the command lists the available fixers.
+Selecting one of these tools with `fix --only` is an error; the command lists the available fixers. Prettier and PHP-CS-Fixer also run as dry-run checks during validation by default.
 
 `extension fix` and `project fix` print a `Fixers:` table after running. `invoked` means the fixer was called, but does not guarantee that it analyzed or changed files; `skipped` means it was not selected by `--only` or was removed by `--exclude`. The table is also printed when a fixer returns an execution error, and the command exits with a non-zero status.
 
@@ -195,6 +196,10 @@ The version-resolution logic is implemented in [`internal/verifier/extension.go`
 Use `--verbose` with either `fix` command to log source directories, selected extension names, and external tool commands and arguments.
 
 The selected tools run concurrently, and the command waits for them to finish before returning. If one tool fails, the others are not cancelled and may still write changes. A failed run can therefore leave partial modifications.
+
+Use `--timeout` with either `fix` command to stop the run after a duration,
+such as `15m`. A timeout stops the running tools, but changes they already
+wrote stay in place. See [Timeouts](./validation.md#timeouts) for details.
 
 The `fix` commands also:
 
