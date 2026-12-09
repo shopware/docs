@@ -101,7 +101,7 @@ class ApiController
     )]
     public function view(Request $request, SalesChannelContext $salesChannelContext): Response
     {
-        if (!$this->customerB2BFeatureService->isAllowed($salesChannelContext->getCustomerId(), 'QUICK_ORDER')) {
+        if (!$this->customerSpecificFeatureService->isAllowed($salesChannelContext->getCustomerId(), 'QUICK_ORDER')) {
             throw CustomerSpecificFeatureException::notAllowed('QUICK_ORDER');
         }
 
