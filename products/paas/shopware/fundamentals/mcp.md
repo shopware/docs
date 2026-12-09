@@ -30,7 +30,7 @@ Register the server with your MCP client using `sw-paas mcp-server` as the comma
 claude mcp add --scope user shopware-paas -- sw-paas mcp-server
 ```
 
-For clients configured with a JSON file, such as Codex or Claude Desktop, add an entry like this:
+For clients configured with a JSON file, such as Claude Desktop, add an entry like this:
 
 ```json
 {
