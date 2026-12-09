@@ -73,6 +73,8 @@ If `verify()` is called while a verification is already open, the second call jo
 
 The promise rejects with a `UserVerificationError` when the user closes the modal. Its `isCancelled` property is `true` in that case, and you usually do not show a message for it.
 
+A wrong password ends the same way: the modal shows an error notification, closes, and the promise rejects with `isCancelled` set to `true`. The user already saw the reason, which is why you do not need a message of your own.
+
 The same `catch` also receives errors from the action itself, such as a failed save. Ignore only the cancelled verification and handle every other error as you would without the verification, as the example above does by throwing it again.
 
 A failed sign-in at the identity provider does not reject the promise. The service tells the user what went wrong and keeps the modal open for another try.
