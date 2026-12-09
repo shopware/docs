@@ -25,6 +25,8 @@ The Store API MCP server was introduced in Shopware 6.7.11.0 and, like the Admin
 
 `POST` carries the JSON-RPC messages, `GET` opens a stream for server-initiated messages such as `notifications/tools/list_changed`, and `DELETE` ends the MCP session and releases its state.
 
+Since Shopware 6.7.17.0, a `DELETE` of an unknown session gets HTTP 404 instead of 200. A browser client must send an origin the shop accepts, see [Allowed origins](./configuration.md#allowed-origins).
+
 If `symfony/mcp-bundle` is not installed, the endpoint answers with HTTP 404.
 
 ## Authentication and authorization
@@ -62,6 +64,8 @@ The server advertises `instructions` during `initialize` that state the same thi
 
 > This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline.
 
+On the stateless 2026-07-28 revision, the instructions tell the client to call a matched tool by name, or to reconnect with its toolset in `?toolsets=`.
+
 ## Tools
 
 The discovery tools use the same names and parameters as on the Admin API — see [Discovery tools](./tools-reference.md#discovery-tools):
@@ -90,7 +94,7 @@ Reads the current sales-channel context for the session. It has no parameters an
 }
 ```
 
-Starting with Shopware 6.7.16.0, clients on protocol `2025-06-18` or later also get the same `data` object as `structuredContent`.
+The example shows the legacy envelope that clients on protocol revisions before `2025-06-18` get. Since Shopware 6.7.17.0, clients on `2025-06-18` or later get the `data` object as plain JSON in the text block and as `structuredContent`, see [Response format](./tools-reference.md#response-format). In 6.7.16.x, they got the envelope and the `data` object as `structuredContent`.
 
 If the request carries no resolvable sales-channel context, the tool returns `No Store API sales-channel context is available for this MCP request.`
 
@@ -99,6 +103,10 @@ Core registers no prompts for the Store API scope. Starting with Shopware 6.7.16
 ## Sessions and rate limiting
 
 MCP sessions live in the Store API server's own session store. Enabled toolsets are stored in the `mcp_toolset_session` table, which both endpoints share, including its daily cleanup task. See [Session store](./configuration.md#session-store). Toolset names are not namespaced per endpoint.
+
+Sessions on this endpoint are not bound to a caller, unlike sessions on `/api/_mcp`.
+
+If the endpoint serves the stateless 2026-07-28 revision, clients select toolsets with `?toolsets=`, and the endpoint announces no list changes. It answers `subscriptions/listen` with the JSON-RPC error `-32601`. See [Protocol revisions](./configuration.md#protocol-revisions).
 
 Rate limiting uses its own bucket, `mcp_store_api`: 120 requests per minute in a sliding window, keyed on the sales channel and context token, plus an additional per-client-IP limit with the same value. Before 6.7.16.0, the bucket used `time_backoff` with an additional limit of 600 requests per 10 minutes. The limits are deliberately tighter than the Admin API's, because a context token is cheap to rotate. See [Rate limiting](./configuration.md#rate-limiting).
 

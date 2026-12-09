@@ -144,7 +144,7 @@ When no advertised tool matches the task:
 3. Enable the toolset with `shopware-toolset-enable`.
 4. Refresh `tools/list`. Clients that support `notifications/tools/list_changed` do this automatically; other clients must refresh manually.
 
-Shopware never pushes notifications on its own. A queued `notifications/tools/list_changed` reaches the client with the response to its next request, or over an open streaming connection.
+On the session-based handshake revisions, Shopware queues `notifications/tools/list_changed` in the session. It reaches the client with the response to its next request, or over an open streaming connection. Since 6.7.17.0, `/api/_mcp` can also serve the stateless 2026-07-28 revision. There, Shopware pushes list changes through `subscriptions/listen` within about a second, and clients select toolsets in the URL instead of enabling them. See [Protocol revisions](./configuration.md#protocol-revisions).
 
 Enabled toolsets remain active only for the current MCP session and are tracked by the `Mcp-Session-Id` header. The same discovery flow applies to the Admin API endpoint (`/api/_mcp`) and the [Store API endpoint](./store-api.md) (`/store-api/_mcp`).
 
@@ -166,6 +166,7 @@ https://your-shop.example.com/api/_mcp?toolsets=all
 - The selection is read from every request and is not stored. No session is required, and nothing expires.
 - The parameter only changes which tools are advertised. The MCP allowlist and the ACL role still decide what may be called, so a toolset outside the allowlist stays hidden.
 - Without the parameter, the endpoint behaves as before.
+- On the stateless 2026-07-28 revision, the parameter is the only way to select toolsets, because there is no session to enable them in.
 
 The Store API endpoint accepts the same parameter, for example `/store-api/_mcp?toolsets=store-api`.
 
@@ -176,6 +177,10 @@ Prefer a short list of focused toolsets over `all`. Every advertised tool uses s
 ### Integration credentials (recommended)
 
 Pass `sw-access-key` and `sw-secret-access-key` as HTTP headers. Credentials are valid as long as the integration exists, with no token expiration or manual refresh required.
+
+### OAuth login
+
+Since 6.7.17.0, MCP clients can also sign in to `/api/_mcp` with OAuth, see [OAuth login](./oauth.md).
 
 ### Bearer token
 

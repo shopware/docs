@@ -64,9 +64,11 @@ Shopware automatically groups all tools from an active app into a toolset named 
 When an app is installed, updated, activated, deactivated, or deleted, Shopware queues the relevant `notifications/*/list_changed` message for the MCP sessions on the Admin API endpoint (`/api/_mcp`), and only for the capability types the app actually declares. Since Shopware 6.7.16.0, this reaches every session, whichever server it is connected to. Before, only sessions on the server that processed the app change were notified. Clients can then refresh their tools, prompts, or resources.
 
 :::info How notifications reach the client
-Notifications are queued into the MCP session rather than pushed. Since Shopware 6.7.16.0, a session detects an app change on its next request, and the client receives the notification with a later response. A client that sends no further request sees nothing. Queuing also requires a configured session store — see [Session store](../../../products/tools/mcp-server/configuration.md#session-store).
+On the session-based handshake revisions, notifications are queued into the MCP session rather than pushed. Since Shopware 6.7.16.0, a session detects an app change on its next request, and the client receives the notification with a later response. A client that sends no further request sees nothing. Queuing also requires a configured session store — see [Session store](../../../products/tools/mcp-server/configuration.md#session-store).
 
-Only the app lifecycle emits these notifications. Plugins and Symfony bundles register their capabilities at container build time, so their changes are not announced to running sessions.
+Since 6.7.17.0, clients on the stateless 2026-07-28 revision receive the change through `subscriptions/listen` within about a second, if the shop serves that revision. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
+
+Since 6.7.17.0, an edit of an MCP allowlist and a change of a user's `admin` flag emit these notifications as well. Plugins and Symfony bundles register their capabilities at container build time, so their changes are not announced to running sessions.
 :::
 
 ## `mcp.xml` structure
@@ -226,7 +228,7 @@ For prompts, the request body uses `tool` for the prompt name and includes an em
 }
 ```
 
-The response must be a JSON array of message objects:
+The response must be a JSON array of message objects, each with a `user` or `assistant` role and `content`:
 
 ```json
 [
@@ -237,9 +239,7 @@ The response must be a JSON array of message objects:
 ]
 ```
 
-::: warning
-App prompts do not work in Shopware 6.7.16.0 and earlier. Shopware passes this response to the MCP SDK as a plain string, and the client receives "Error while handling prompt". The fix in [shopware/shopware#22623](https://github.com/shopware/shopware/pull/22623) keeps this response format. It is not part of a release yet.
-:::
+Since Shopware 6.7.17.0, Shopware decodes the array into prompt messages with a `user` or `assistant` role. In 6.7.16.0 and earlier, Shopware passes the response to the MCP SDK as a plain string, and the client receives "Error while handling prompt".
 
 For resources, the request body uses `tool` for the resource name and includes the resource URI in `arguments`:
 
@@ -257,11 +257,15 @@ For resources, the request body uses `tool` for the resource name and includes t
 }
 ```
 
-Return the resource content itself. Shopware passes the response body to the client as the resource text. The MIME type comes from `mime-type` on `<mcp-resource>` in `mcp.xml`.
+The response must be a JSON object with a `text` string, or a `blob` string with base64-encoded data:
 
 ```json
-{"connected": true}
+{"uri": "my-erp://erp-status", "mimeType": "application/json", "text": "{\"connected\": true}"}
 ```
+
+Shopware uses the URI declared in `mcp.xml`. A non-empty `mimeType` in the response takes precedence over the `mime-type` in `mcp.xml`. Since Shopware 6.7.17.0, a plain-text response is no longer accepted. Wrap the content in a JSON object.
+
+Since 6.7.17.0, invalid JSON, malformed messages or resource contents, and a `{"success": false, "error": "..."}` response produce an MCP error for the client. The error carries your `error` message, or a message that names the prompt or resource and what is wrong with the response.
 
 ## Verifying the signature
 
@@ -308,9 +312,11 @@ For consistency with core tools, follow the `{"success": bool, "data": ..., "_me
 
 On a timeout, connection error, or HTTP 4xx or 5xx, Shopware does not forward the app's body. The client receives `{"success": false, "error": "App capability \"…\" execution failed: …"}`, including the exception message. For an internal path, Shopware returns the response body whatever the HTTP status. An empty body becomes `{"success": false, "error": "Empty response"}`.
 
-Starting with Shopware 6.7.16.0, Shopware keeps a body with a boolean `success` as the text block of the result and adds `structuredContent` with your `data`, `isError`, and `_meta["shopware/generatedAt"]`. A top-level `code`, or `error` as an object with `message` and `code`, becomes `structuredContent.error.code`. Other top-level keys become metadata. Any other body is passed on as text only. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format).
+Starting with Shopware 6.7.16.0, Shopware reads a body with a boolean `success` as a tool result. A top-level `code`, or `error` as an object with `message` and `code`, becomes `structuredContent.error.code`. Other top-level keys become metadata. Any other body is passed on as text only.
 
-App tool results are never offloaded to the tool-result cache. Keep them well under 100 KB.
+Since Shopware 6.7.17.0, the client gets the result in the format of its protocol revision. Clients on 2025-06-18 and later get your `data` as plain JSON in the text block and as `structuredContent`, with `isError` for a failed call. Clients on older revisions get your body as the text block. In 6.7.16.x, every client got your body as the text block. The envelope stays the response format of app tools. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format).
+
+Since 6.7.17.0, a result in the envelope that is larger than about 100 KB of data is stored and sent as a link, like the results of core tools. Before, app tool results were never offloaded. See [Large tool results](../../../products/tools/mcp-server/tools-reference.md#large-tool-results).
 
 **Timeout:** App webhook calls time out after `shopware.mcp.app_tool_timeout` seconds (default: 10). Keep responses fast or use async patterns with status polling.
 

@@ -22,15 +22,15 @@ The MCP server was introduced in Shopware 6.7.11.0 behind the `MCP_SERVER` featu
 
 The following table summarizes the MCP server's core capabilities.
 
-| Capability         | Details                                                                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **HTTP endpoints** | `POST /api/_mcp` and `POST /store-api/_mcp` via Streamable HTTP transport                                             |
-| **Authentication** | Integration or OAuth credentials for Admin API; Store API authentication headers for Store API                        |
-| **Authorization**  | Admin API ACL enforcement or the current Store API sales-channel context                                              |
-| **Tool allowlist** | Per-integration and per-user selection in Admin UI; intersected when an app forwards `sw-app-user-id`                 |
-| **Rate limiting**  | Per-endpoint rate limiting, keyed per access token (Admin API) or per sales-channel context and client IP (Store API) |
-| **Discovery**      | A small default tool surface with search, session-scoped toolsets, and connect-time `?toolsets`                       |
-| **Extensibility**  | Extensions can contribute custom tools, prompts, and resources                                                        |
+| Capability         | Details                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **HTTP endpoints** | `POST /api/_mcp` and `POST /store-api/_mcp` via Streamable HTTP transport                                                    |
+| **Authentication** | Integration or OAuth credentials for Admin API; Store API authentication headers for Store API                               |
+| **Authorization**  | Admin API ACL enforcement or the current Store API sales-channel context                                                     |
+| **Tool allowlist** | Per-integration and per-user selection in Admin UI; intersected when an app forwards `sw-app-user-id`                        |
+| **Rate limiting**  | Per-endpoint rate limiting, keyed per user or integration (Admin API) or per sales-channel context and client IP (Store API) |
+| **Discovery**      | A small default tool surface with search, session-scoped toolsets, and connect-time `?toolsets`                              |
+| **Extensibility**  | Extensions can contribute custom tools, prompts, and resources                                                               |
 
 ## Architecture
 
@@ -64,9 +64,9 @@ Capabilities are registered at container compile time from their service tags. C
 
 ## Spec coverage and known limitations
 
-Shopware's MCP server is built on `symfony/mcp-bundle` and takes the [MCP specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25) as its reference. Shopware 6.7.16.0 and later use `symfony/mcp-bundle ~0.14.1` with `mcp/sdk ^0.8.1`. Shopware 6.7.15.x uses `~0.13.0` with `mcp/sdk ^0.8.1`. Shopware 6.7.14.x uses `~0.11.0` with `mcp/sdk ^0.7.0`.
+Shopware's MCP server is built on `symfony/mcp-bundle` and takes the [MCP specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25) as its reference. Shopware 6.7.17.0 and later use `symfony/mcp-bundle ~0.15.0` with `mcp/sdk ^0.9.0`. Shopware 6.7.16.x uses `~0.14.1` with `mcp/sdk ^0.8.1`. Shopware 6.7.15.x uses `~0.13.0` with `mcp/sdk ^0.8.1`. Shopware 6.7.14.x uses `~0.11.0` with `mcp/sdk ^0.7.0`.
 
-Shopware serves only the session-based handshake protocol era. The SDK negotiates the concrete revision from the client's `initialize` request within that era. `mcp/sdk` 0.8 also supports the stateless 2026-07-28 revision, but Shopware disables it on both endpoints. That revision issues no `Mcp-Session-Id`, and session-scoped toolsets and `listChanged` notifications depend on that header. The bundle may not cover every feature of the reference revision, and some areas of the spec are only partially implemented.
+By default, Shopware serves only the session-based handshake protocol era, up to revision 2025-11-25. The SDK negotiates the concrete revision from the client's `initialize` request within that era. Since 6.7.17.0, each endpoint can also serve the stateless 2026-07-28 revision with `shopware.mcp.protocol_era`. That revision issues no `Mcp-Session-Id`, so clients select toolsets in the URL, and `/api/_mcp` sends list changes through `subscriptions/listen`. See [Protocol revisions](./configuration.md#protocol-revisions). Before 6.7.17.0, Shopware disabled the stateless revision on both endpoints. The bundle may not cover every feature of the reference revision, and some areas of the spec are only partially implemented.
 
 Shopware supports cursor pagination for capability lists and emits `listChanged` notifications when capabilities change. The following table lists the remaining known gaps.
 

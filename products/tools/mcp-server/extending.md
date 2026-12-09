@@ -75,16 +75,18 @@ PHP class with `#[McpTool]` on the class, tagged `shopware.mcp.tool` in `service
 #[McpToolRequires('order:read')]
 class OrdersTool extends McpToolResponse
 {
-    public function __invoke(int $limit = 10): string
+    public function __invoke(int $limit = 10): McpToolResult
     {
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilege($context, 'order:read')) {
+        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
             return $error;
         }
-        // ... query and return $this->success([...])
+        // ... query and return $this->successResult([...])
     }
 }
 ```
+
+Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
 
 `#[McpToolGroup]` is optional and accepts exactly one group. Without it,
 Shopware uses the longest hyphen-separated name prefix that the tool shares with
@@ -196,6 +198,8 @@ Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (w
 ```json
 {"uri": "my-erp://status", "mimeType": "application/json", "text": "{\"connected\": true}"}
 ```
+
+Since 6.7.17.0, the response must be a JSON object with a `text` string or a base64-encoded `blob` string. Plain text is no longer accepted.
 
 → [Full app guide](../../../guides/plugins/apps/mcp-server.md#webhook-protocol)
 

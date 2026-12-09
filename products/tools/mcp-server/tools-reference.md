@@ -12,49 +12,68 @@ This page documents all built-in tools, resources, and the system prompt provide
 
 ## Response format
 
-All core tools return a consistent JSON envelope via `McpToolResponse`. It is the first text block of the result:
+Every tool call returns a standard MCP `CallToolResult`. Since Shopware 6.7.17.0, its format depends on the protocol revision the client negotiated. Before 6.7.17.0, it depended on the `v6.8.0.0` feature flag.
 
-**Success:**
+### Clients on 2025-06-18 and later
+
+These clients get the MCP format:
+
+- **Text blocks:** The first text block is the result data as plain JSON, or the error message for a failed call. The summary, if the tool sends one, and the metadata (`{"_meta": …}`) follow as text blocks of their own. A failed call sends its details (`{"details": …}`) after the message.
+- **`structuredContent`** holds the data, so clients don't need to parse JSON out of the text. On revisions before 2026-07-28, data that is not a JSON object, such as a list of rows, is wrapped as `{"result": …}`. When the result has metadata for the model, such as `dryRun`, `total`, or a summary, `structuredContent` carries it under the reserved key `_meta`: next to the keys of an object, or as `{"result": …, "_meta": …}` for a list or a scalar. A tool that declares an `outputSchema` gets exactly its data in `structuredContent`.
+- **`isError`** is `true` for a failed call. `structuredContent.error` then has `code`, `message`, and, if present, `details`.
+- **`_meta`** holds every metadata key with the prefix `shopware/`, such as `_meta["shopware/total"]`, and `_meta["shopware/generatedAt"]` with the time the result was created.
+
+```json
+{
+  "content": [
+    {"type": "text", "text": "[{\"id\":\"…\",\"orderNumber\":\"10001\"}]"},
+    {"type": "text", "text": "{\"_meta\":{\"total\":1,\"page\":1,\"limit\":25}}"}
+  ],
+  "isError": false,
+  "structuredContent": {"result": [{"id": "…", "orderNumber": "10001"}], "_meta": {"total": 1, "page": 1, "limit": 25}},
+  "_meta": {"shopware/total": 1, "shopware/page": 1, "shopware/limit": 25, "shopware/generatedAt": "2026-12-01T10:00:00+00:00"}
+}
+```
+
+A failed call:
+
+```json
+{
+  "content": [{"type": "text", "text": "Missing privilege: order:read"}],
+  "isError": true,
+  "structuredContent": {"error": {"code": "missing_privilege", "message": "Missing privilege: order:read"}},
+  "_meta": {"shopware/generatedAt": "2026-12-01T10:00:00+00:00"}
+}
+```
+
+Integrations that parse `success` out of `content[0].text` have to read `isError` and `structuredContent` instead, or negotiate an older revision.
+
+### Clients on 2024-11-05 and 2025-03-26
+
+These clients get the legacy envelope as the only text block, unchanged. They also get `isError` and `_meta["shopware/generatedAt"]`, but no `structuredContent`, because 2025-06-18 introduced it.
 
 ```json
 {"success": true, "data": [], "_meta": {"total": 42, "page": 1, "limit": 25}}
 ```
 
-**Error:**
-
 ```json
 {"success": false, "error": "Human-readable message telling the agent what to do next", "code": "tool_error"}
 ```
 
-The `_meta` field is optional and used for pagination context, dry-run status, and sales channel scope.
+The `_meta` field is optional and used for pagination context, dry-run status, and sales channel scope. The envelope is deprecated as a wire format. It is kept for these clients and is not removed in 6.8.0.
 
-Starting with Shopware 6.7.16.0, every tool call returns a standard MCP `CallToolResult` around this text block:
+### Error codes
 
-- **`structuredContent`** holds the result data, so clients don't need to parse JSON out of the text. Data that is not a JSON object, such as a list of rows, is wrapped as `{"result": …}`. A failed call has `structuredContent.error` with `code`, `message`, and, if present, `details`.
-- **`isError`** is `true` for a failed call.
-- **`_meta["shopware/generatedAt"]`** holds the time the result was created.
+The error `code` is stable and one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`. It is in `structuredContent.error.code`, and in the `code` of the legacy envelope.
 
-The error `code` is stable and one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`. The text block carries the same code. Clients that negotiate a protocol revision before `2025-06-18` get no `structuredContent`, because that revision introduced it. They still get `isError` and `_meta`.
-
-```json
-{
-  "content": [{"type": "text", "text": "{\"success\":false,\"error\":\"Missing privilege: order:read\",\"code\":\"missing_privilege\"}"}],
-  "isError": true,
-  "structuredContent": {"error": {"code": "missing_privilege", "message": "Missing privilege: order:read"}},
-  "_meta": {"shopware/generatedAt": "2026-10-15T10:00:00+00:00"}
-}
-```
-
-:::info Shopware 6.8
-With the `v6.8.0.0` feature flag, the first text block holds the plain data, or the error message for a failed call, instead of the `success` envelope. The summary and the metadata (`{"_meta": …}`) follow as text blocks of their own, and each metadata key is also sent as `_meta["shopware/<key>"]`. Read `structuredContent`, `isError`, and `_meta` instead of parsing the envelope, so your client works on both.
-:::
+Before 6.7.17.0, every client got the legacy envelope as the first text block. Starting with 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the `v6.8.0.0` feature flag switched the text to the plain data.
 
 `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-entity-upsert`, `shopware-entity-delete`, and `shopware-theme-config` describe each parameter in their `inputSchema`. Parameters that take a JSON-encoded string, such as `criteria` or `aggregations`, state whether an object or an array is expected and include an example.
 
-When `shopware-entity-search`, `shopware-entity-read`, or `shopware-entity-aggregate` receives criteria or aggregations it cannot parse, the error names every rejected element by its JSON pointer:
+When `shopware-entity-search`, `shopware-entity-read`, or `shopware-entity-aggregate` receives criteria or aggregations it cannot parse, the error message names every rejected element by its JSON pointer. The code is `invalid_arguments`:
 
-```json
-{"success": false, "error": "Invalid criteria: /aggregations/0/avg/field: The aggregation should contain a \"field\".", "code": "invalid_arguments"}
+```text
+Invalid criteria: /aggregations/0/avg/field: The aggregation should contain a "field".
 ```
 
 Correct the named element and call the tool again.
@@ -76,13 +95,13 @@ Each result contains the complete `tool` definition, a `score`, and `matchedIn` 
 
 Matches below an internal relevance threshold are discarded, so receiving fewer results than `maxResults` — or none at all — is normal for a vague query. Out-of-range `maxResults` values are clamped rather than rejected.
 
-Some clients can call a returned tool definition directly. Otherwise, find and enable its toolset before calling it.
+Some clients can call a returned tool definition directly. Otherwise, find and enable its toolset before calling it. On the stateless 2026-07-28 revision, each result also names its `toolset`, which the client puts into `?toolsets=`.
 
 ### shopware-toolsets-list
 
 List toolsets available to the current principal. Each entry contains the toolset `name`, `title`, `description`, `tools` (the tool names it contains), and `enabled` — whether it is already active for the current session. A toolset whose tools are all denied by the allowlist is not listed at all.
 
-This tool has no parameters. Without an `Mcp-Session-Id` header, every entry reports `enabled: false`.
+This tool has no parameters. A toolset named in [`?toolsets`](./getting-started.md#select-toolsets-when-connecting) reports `enabled: true` as well. Without an `Mcp-Session-Id` header, only those do. On the stateless 2026-07-28 revision, the tool is not advertised and answers a direct call with an error that points to `?toolsets=`.
 
 ### shopware-toolset-enable
 
@@ -92,7 +111,7 @@ Enable one toolset for the current MCP session.
 | --------- | ------ | -------- | ------------------------------------------------- |
 | `toolset` | string | yes      | Toolset name returned by `shopware-toolsets-list` |
 
-Enable one toolset per call. There is no counterpart for disabling a toolset, and enabling the same toolset twice is a no-op. The call needs an active MCP session; without one it fails with `Cannot enable an MCP toolset without an active MCP session.` An unknown or non-visible name fails with `Unknown MCP toolset "<name>". Call shopware-toolsets-list first to list available toolsets.`
+Enable one toolset per call. There is no counterpart for disabling a toolset, and enabling the same toolset twice is a no-op. The call needs an active MCP session. Since 6.7.17.0, a call without one, or on the stateless 2026-07-28 revision, fails with a message that starts with `shopware-toolset-enable is not available on protocol revision 2026-07-28` and points to `?toolsets=`. Before 6.7.17.0, a call without a session failed with `Cannot enable an MCP toolset without an active MCP session.` On the stateless revision, `shopware-toolsets-list` and `shopware-toolset-enable` are not advertised, see [Protocol revisions](./configuration.md#protocol-revisions). An unknown or non-visible name fails with `Unknown MCP toolset "<name>". Call shopware-toolsets-list first to list available toolsets.`
 
 The response sets `_meta.listChanged` to `true` and Shopware emits `notifications/tools/list_changed`. Clients that do not refresh automatically must request `tools/list` again. Enabling a toolset does not grant permission to call its tools; the effective MCP allowlist remains the security boundary.
 
@@ -113,13 +132,24 @@ Every tool belongs to exactly one group, and every group except `discovery` beco
 
 The `discovery` group holds `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`. It is always advertised and never appears in `shopware-toolsets-list`, so it cannot be enabled or disabled. No other tool can join this group.
 
-Titles and descriptions are generated from the group name: `#[McpToolGroup('swag-my-plugin')]` produces the title "Swag my plugin tools". Extensions cannot override the generated label, so choose the group name accordingly.
+Titles are generated from the group name: `#[McpToolGroup('swag-my-plugin')]` produces the title "Swag my plugin tools". Extensions cannot override the generated title, so choose the group name accordingly.
+
+Since 6.7.17.0, every core toolset has a description that tells a model which tasks it fits. `shopware-toolsets-list` and `shopware-toolset-enable` return it. A toolset without a description gets the generated `Tools explicitly assigned to the "<group>" MCP tool group.` When the allowlist hides some tools of a toolset, the toolset gets the generated description as well, so a model is not sent to it for a tool it cannot call. Extensions set a description with `#[McpToolGroup]`, see [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).
 
 ## Large tool results
 
-A tool response larger than 100 KB is not returned inline. Shopware stores it and returns a reference instead: `_meta.resourceUri` contains a `shopware://tool-result/…` URI that the client reads with `resources/read` through the matching resource template. This applies to core tools and to plugin and bundle tools that extend `McpToolResponse`, on both endpoints. App tools are never offloaded.
+A tool result larger than about 100 KB of data is not returned inline. Shopware stores it and returns a link to a `shopware://tool-result/…` URI instead, which the client reads with `resources/read` through the matching resource template. This applies on both endpoints.
 
-Starting with Shopware 6.7.16.0, the URI is a signed pointer for the caller and expires after one hour. `_meta.expiresAt` holds the expiry. Clients on protocol `2025-06-18` or later also get the URI as a `resource_link` content block. Read it on the same endpoint as the same caller:
+Since Shopware 6.7.17.0, the result renderer makes this decision for every tool result in the `{"success": …}` envelope or returned as a `McpToolResult`: core tools, plugin and bundle tools, including those that build the envelope string by hand, and app tools. Before, only results built with `McpToolResponse::success()` were stored, and app tools were never offloaded. A result that is not in the envelope, such as plain text, is never stored. On 2025-06-18 and later, a tool that declares an `outputSchema` is never stored either, because a link carries no `structuredContent` that could match the schema. Such a tool has to keep its results small itself.
+
+The limit applies to the rendered result, the text blocks plus `structuredContent`, and is set so that results are stored from about 100 KB of data. How the link reaches the client depends on the protocol revision:
+
+- **2025-06-18 and later:** a `resource_link` content block. `resources/read` returns the plain data. Metadata such as `total` comes with the link in the tool result.
+- **Before 2025-06-18:** `_meta.resourceUri` in the envelope. `resources/read` returns the `{"success": true, "data": …}` envelope.
+
+The linked result keeps the tool's summary, its own links, and its metadata up to 10 KB. Larger metadata values are named in `_meta.omittedMeta`. On 2025-06-18 and later, these values cannot be fetched, because the stored result holds only the data. Put large values into the data instead.
+
+Starting with Shopware 6.7.16.0, the URI is a signed pointer for the caller and expires after one hour. `_meta["shopware/expiresAt"]` holds the expiry, and `_meta.expiresAt` in the envelope. Read it on the same endpoint as the same caller:
 
 - On `/api/_mcp`, the same integration or user.
 - On `/store-api/_mcp`, the same sales channel and `sw-context-token`. A Store API call without `sw-context-token` gets its result inline, because no later request could read it back.
@@ -138,6 +168,16 @@ All write tools default to `dryRun=true`. In dry-run mode:
 - The response shows what would have happened
 
 Pass `dryRun=false` explicitly to commit the change.
+
+## Tool annotations
+
+Since Shopware 6.7.17.0, the core tools on both endpoints send the tool annotations of the MCP specification in `tools/list` and in `shopware-tool-search` results. MCP clients use them to decide when to ask the user before a call:
+
+- **`readOnlyHint: true`:** `shopware-tool-search`, `shopware-toolsets-list`, `shopware-entity-schema`, `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-system-config-read`, and `shopware-store-api-context`.
+- **`destructiveHint: true`:** `shopware-entity-upsert`, `shopware-entity-delete`, `shopware-system-config-write`, `shopware-order-state`, `shopware-media-upload`, and `shopware-theme-config`.
+- **Neither:** `shopware-toolset-enable`, which only changes the tool list of the session.
+
+Clients that honor the hints may run the read tools without asking, and ask before the destructive tools. `shopware-theme-config` is marked destructive for both of its actions. Plugin and bundle tools declare the same hints with the `annotations` argument of `#[McpTool]`, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
 
 ## Tool dependency graph
 
@@ -224,7 +264,7 @@ Use this instead of `shopware-entity-search` when you need counts, averages, sum
 
 **Supported aggregation types:** `avg`, `sum`, `min`, `max`, `stats`, `count`, `terms`, `histogram` (a date histogram with `interval`), `range`, `filter`, `entity`
 
-**Response:** `{"success": true, "data": {"aggregations": {"<name>": {...}}}}`
+**Response:** The data is `{"aggregations": {"<name>": {...}}}`. In the legacy envelope: `{"success": true, "data": {"aggregations": {"<name>": {...}}}}`.
 
 **Examples:**
 

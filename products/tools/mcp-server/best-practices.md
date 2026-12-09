@@ -74,7 +74,7 @@ Strategies to reduce tool count within a single integration:
 
 Tool responses are injected directly into the agent's context window, so large responses consume a significant portion of the token budget.
 
-When a response exceeds 100 KB, `McpToolResponse` does not inline it. Instead, it stores the payload in the `mcp_tool_result_cache` table and returns a `shopware://tool-result/…` URI in `_meta.resourceUri`. The agent can fetch the full content via `resources/read`. The `_meta` block also includes `responseSize` and `note`, which explain why the result was deferred, and `query` with the tool and arguments of the call. Starting with Shopware 6.7.16.0, the URI is a signed pointer that only works for the caller that produced it and expires after one hour (`_meta.expiresAt`). Clients on protocol `2025-06-18` or later also get it as a `resource_link` content block. See [Large tool results](./tools-reference.md#large-tool-results). For responses above 20 KB (but under the cap), `_meta.responseSize` is included as a size hint so the agent can learn to use tighter parameters next time.
+When a response exceeds about 100 KB of data, Shopware does not inline it. Instead, it stores the payload in the `mcp_tool_result_cache` table and returns a link to a `shopware://tool-result/…` URI: a `resource_link` content block for clients on protocol `2025-06-18` or later, `_meta.resourceUri` for older clients. The agent can fetch the full content via `resources/read`. The result also carries a note that explains why it was deferred, and `responseSize` and `query`, with the tool and arguments of the call, in its metadata. Starting with Shopware 6.7.16.0, the URI is a signed pointer that only works for the caller that produced it and expires after one hour. Since 6.7.17.0, this applies to every tool result in the `{"success": …}` envelope or returned as a `McpToolResult`, not only to results of `McpToolResponse::success()`. See [Large tool results](./tools-reference.md#large-tool-results). For responses above 20 KB (but under the cap), `responseSize` is included in the metadata as a size hint so the agent can learn to use tighter parameters next time.
 
 The goal is still to keep responses small. Deferred resources still cost tokens when the agent fetches them, and some clients may not automatically follow up.
 
@@ -84,7 +84,7 @@ The goal is still to keep responses small. Deferred resources still cost tokens 
 
 ### Use consistent response shapes
 
-Extend `McpToolResponse` to get consistent `{"success": true, "data": ..., "_meta": ...}` and `{"success": false, "error": "...", "code": "..."}` envelopes. Agents learn one pattern and apply it everywhere. Starting with Shopware 6.7.16.0, Shopware also returns the data as `structuredContent` and sets `isError` for failed calls. Pass a stable code as the second argument of `error()`, such as `McpToolError::NOT_FOUND`, `McpToolError::INVALID_ARGUMENTS`, or `McpToolError::MISSING_PRIVILEGE`. The default is `McpToolError::TOOL_ERROR`.
+Extend `McpToolResponse` and return a `McpToolResult` built with `successResult()` and `errorResult()`. Shopware renders it in the format of the client's protocol revision: `structuredContent`, `isError`, and the plain data as text for clients on 2025-06-18 and later, and the `{"success": …}` envelope for older clients. Agents learn one pattern and apply it everywhere. Add a short summary for the model as the third argument of `successResult()`, such as "3 products updated". Pass a stable code as the second argument of `errorResult()`, such as `McpToolError::NOT_FOUND`, `McpToolError::INVALID_ARGUMENTS`, or `McpToolError::MISSING_PRIVILEGE`. The default is `McpToolError::TOOL_ERROR`. Before 6.7.17.0, tools returned the envelope string of `success()` and `error()`, which is now deprecated.
 
 ### Write tool descriptions for agent routing
 
@@ -112,10 +112,10 @@ public function __invoke(
     string $entity,
     #[Schema(description: 'A JSON ARRAY of aggregation definitions, as a string. Each element needs "name" and "type", and every type except "filter" also needs "field", e.g. [{"name":"order_count","type":"count","field":"id"}].')]
     string $aggregations,
-): string
+): McpToolResult
 ```
 
-**Return the reason for rejecting invalid input.** An exception that escapes `__invoke()` reaches the client as a generic `Error while executing tool`, so the agent has nothing to correct on its retry. Catch the exceptions you expect and return a message that names the rejected part. Tools that extend `McpToolResponse` and parse Admin API criteria with `RequestCriteriaBuilder::fromArray()` can wrap only that call, catch `ShopwareHttpException`, and return `$this->invalidCriteriaError($e)`. A `SearchRequestException` is rendered as `Invalid criteria: ` followed by every rejected element's JSON pointer and message. Other exceptions, such as an unknown association, keep their own message. The error carries the code `invalid_arguments`. Keep the actual search outside the `try`, so that real DAL failures are still logged. Let unexpected exceptions propagate so that they are logged.
+**Return the reason for rejecting invalid input.** An exception that escapes `__invoke()` reaches the client as a generic `Error while executing tool`, so the agent has nothing to correct on its retry. Catch the exceptions you expect and return a message that names the rejected part. Tools that extend `McpToolResponse` and parse Admin API criteria with `RequestCriteriaBuilder::fromArray()` can wrap only that call, catch `ShopwareHttpException`, and return `$this->invalidCriteriaResult($e)`. A `SearchRequestException` is rendered as `Invalid criteria: ` followed by every rejected element's JSON pointer and message. Other exceptions, such as an unknown association, keep their own message. The error carries the code `invalid_arguments`. Keep the actual search outside the `try`, so that real DAL failures are still logged. Let unexpected exceptions propagate so that they are logged.
 
 **Test descriptions with an LLM, not just a code reviewer.** A description that reads well to a developer can route badly. Run a small fixture set through the agent you target (Claude, GPT-4o) and compare expected versus selected tool. The cost of a routing failure is that the user does not get the tool they wanted; the cost of running the evaluation is a few hundred tokens.
 
@@ -241,7 +241,13 @@ Annotate your tool class with `#[McpToolRequires]` so operators can configure AC
 #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
 ```
 
-This is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output, but does not add a new enforcement layer. You still must call `$this->requirePrivilege($context, '...')` inside `__invoke()` for actual runtime enforcement.
+This is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output, but does not add a new enforcement layer. You still must call `$this->requirePrivilegeResult($context, '...')` inside `__invoke()` for actual runtime enforcement.
+
+Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead. The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither, see [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges).
+
+### Declare tool annotations
+
+Since 6.7.17.0, core tools send the tool annotations of the MCP specification. Declare them for your tools with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. Clients that honor them may run read tools without asking the user, and ask before destructive ones. See [Tool annotations](./tools-reference.md#tool-annotations).
 
 ### Be aware of prompt injection via tool results
 

@@ -30,9 +30,11 @@ meta:
 | Tool search returns every tool for an admin user                                   | Admin user login bypasses the per-user allowlist                                               | Use a non-admin user when the per-user allowlist must apply                                                                |
 | `shopware-tool-search` returns nothing                                             | Query too vague; low-scoring matches are dropped                                               | Search with concrete domain wording, or list toolsets with `shopware-toolsets-list`                                        |
 | `Cannot enable an MCP toolset without an active MCP session.`                      | Client did not send the `Mcp-Session-Id` header                                                | Complete the `initialize` handshake and send the returned session ID with every request                                    |
+| `shopware-toolset-enable is not available on protocol revision 2026-07-28 …`       | No `Mcp-Session-Id` header (6.7.17.0 and later), or client on the stateless revision           | Send the session ID of `initialize` with every request, or select toolsets with `?toolsets=<name>`                         |
 | `Invalid value for pagination parameter "cursor"`                                  | Cursor is stale, malformed, or from another principal                                          | Restart the list from the first page without a `cursor`                                                                    |
 | Toolsets are forgotten between requests                                            | Session store is not shared across workers                                                     | Use a Redis session store in multi-server setups                                                                           |
 | Session rejected after updating to 6.7.15.0                                        | Each server now has its own session store                                                      | Send `initialize` again to get a new session                                                                               |
+| HTTP 404 `Session not found or has expired.` after updating to 6.7.17.0            | Session opened before the update, or by another user or integration                            | Send `initialize` again to get a new session                                                                               |
 | Tool missing entirely                                                              | Extension inactive or capability registration missing                                          | Check `bin/console debug:mcp`                                                                                              |
 | Prompts and resources missing from `debug:mcp`                                     | Since 6.7.15.0, the command lists tools only                                                   | Run `bin/console debug:mcp --native`                                                                                       |
 | `ECONNREFUSED` or "fetch failed"                                                   | Server not running or wrong URL                                                                | Start Shopware and verify the URL in your client config                                                                    |
@@ -40,6 +42,7 @@ meta:
 | A tool returns `shopware://tool-result/...` instead of data                        | Result exceeded 100 KB and was offloaded                                                       | Read the URI with `resources/read` within one hour, with the same credentials or `sw-context-token`, or narrow the request |
 | `Tool result "X" not found. It may have expired or been stored by another caller.` | Link older than one hour, read by another caller, or removed by the cleanup task               | Call the tool again                                                                                                        |
 | HTTP 429 `MCP endpoint throttled for N seconds.`                                   | Rate limit `mcp_admin_api` or `mcp_store_api` exceeded                                         | Wait the given time, or raise the limit, see [Rate limiting](./configuration.md#rate-limiting)                             |
+| HTTP 403 `Forbidden: Invalid Origin header.`                                       | Browser client on an origin the shop does not accept (6.7.17.0 and later)                      | Add the origin to `shopware.mcp.allowed_origins`, see [Allowed origins](./configuration.md#allowed-origins)                |
 | Plugin tool no longer advertised in a fresh session after updating to 6.7.16.0     | Tool declared the reserved `discovery` group and was moved to `other`                          | Give the tool its own group, and connect with `?toolsets=<group>` or enable it with `shopware-toolset-enable`              |
 
 ## Connection issues
@@ -61,6 +64,8 @@ If you see this state, the root cause is in your credentials or URL, not the fal
 1. Confirm your `sw-access-key` starts with `SWIA` (integration access key, not a user or sales channel key).
 2. Confirm your `sw-secret-access-key` matches the secret shown when the integration was created.
 3. Confirm the URL in your client config ends with `/api/_mcp` (not `/api/_action/mcp/tools` or the shop root).
+
+Since Shopware 6.7.17.0, clients can sign in with OAuth instead of integration credentials, see [OAuth login](./oauth.md).
 
 ## Client-specific issues
 
