@@ -9,9 +9,9 @@ meta:
 # Configuration
 
 :::info Version requirements
-This page describes Shopware 6.7.17.0. The MCP server is always enabled since 6.7.14.0 and stays experimental until 6.8.0. On 6.7.11.0 to 6.7.13.x, enable it with `MCP_SERVER=1` in your `.env` file. Those versions have no progressive tool discovery. Since 6.7.14.0, the flag has no effect.
+This page describes Shopware 6.7.17.0. The MCP server is always enabled since Shopware 6.7.14.0 and stays experimental until Shopware 6.8.0. On Shopware 6.7.11.0 to Shopware 6.7.13.x, enable it with `MCP_SERVER=1` in your `.env` file. Those versions have no progressive tool discovery. Since Shopware 6.7.14.0, the flag has no effect.
 
-For changes between versions, see [Upgrading to 6.7.17.0](#upgrading-to-6-7-17-0), [Upgrading to 6.7.16.0](#upgrading-to-6-7-16-0), and [Upgrading to 6.7.15.0](#upgrading-to-6-7-15-0).
+For changes between versions, see [Upgrading to Shopware 6.7.17.0](#upgrading-to-shopware-6-7-17-0), [Upgrading to Shopware 6.7.16.0](#upgrading-to-shopware-6-7-16-0), and [Upgrading to Shopware 6.7.15.0](#upgrading-to-shopware-6-7-15-0).
 :::
 
 ## Shopware MCP configuration
@@ -22,24 +22,24 @@ Shopware-specific MCP settings live under the `shopware.mcp` key in `config/pack
 shopware:
     mcp:
         allowed_tools: []            # Empty = all tools allowed. List tool names to restrict globally.
-        allowed_origins: []          # Additional browser origins accepted by both endpoints (6.7.17.0 and later).
-        protocol_era:                # Protocol revisions each endpoint serves (6.7.17.0 and later).
+        allowed_origins: []          # Additional browser origins accepted by both endpoints (Shopware 6.7.17.0 and later).
+        protocol_era:                # Protocol revisions each endpoint serves (Shopware 6.7.17.0 and later).
             admin: legacy
             store_api: legacy
         app_tool_timeout: 10         # Timeout in seconds for app webhook tool calls.
-        tool_result_cache_ttl: 86400 # Seconds a stored oversized tool result is kept (6.7.16.0 and later).
+        tool_result_cache_ttl: 86400 # Seconds a stored oversized tool result is kept (Shopware 6.7.16.0 and later).
 ```
 
 These keys are the complete `shopware.mcp` configuration:
 
-| Key                      | Type                       | Default  | Description                                                                                                                        |
-| ------------------------ | -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `allowed_tools`          | list of strings            | `[]`     | Installation-wide tool allowlist applied at compile time. Empty = all.                                                             |
-| `allowed_origins`        | list of strings            | `[]`     | Browser origins accepted on top of the shop's own, see [Allowed origins](#allowed-origins). Since 6.7.17.0.                        |
-| `protocol_era.admin`     | `legacy` or `auto`         | `legacy` | Protocol revisions of `/api/_mcp`, see [Protocol revisions](#protocol-revisions). Since 6.7.17.0.                                  |
-| `protocol_era.store_api` | `legacy` or `auto`         | `legacy` | Protocol revisions of `/store-api/_mcp`. Since 6.7.17.0.                                                                           |
-| `app_tool_timeout`       | integer                    | `10`     | Timeout in seconds for app webhook tool calls. Minimum `1`.                                                                        |
-| `tool_result_cache_ttl`  | integer                    | `86400`  | Seconds a stored tool result larger than 100 KB is kept. Minimum `60`. Since 6.7.16.0.                                             |
+| Key                      | Type               | Default  | Description                                                                                                          |
+| ------------------------ | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `allowed_tools`          | list of strings    | `[]`     | Installation-wide tool allowlist applied at compile time. Empty = all.                                               |
+| `allowed_origins`        | list of strings    | `[]`     | Browser origins accepted on top of the shop's own, see [Allowed origins](#allowed-origins). Since Shopware 6.7.17.0. |
+| `protocol_era.admin`     | `legacy` or `auto` | `legacy` | Protocol revisions of `/api/_mcp`, see [Protocol revisions](#protocol-revisions). Since Shopware 6.7.17.0.           |
+| `protocol_era.store_api` | `legacy` or `auto` | `legacy` | Protocol revisions of `/store-api/_mcp`. Since Shopware 6.7.17.0.                                                    |
+| `app_tool_timeout`       | integer            | `10`     | Timeout in seconds for app webhook tool calls. Minimum `1`.                                                          |
+| `tool_result_cache_ttl`  | integer            | `86400`  | Seconds a stored tool result larger than 100 KB is kept. Minimum `60`. Since Shopware 6.7.16.0.                      |
 
 The hourly `mcp_tool_result_cache.cleanup` scheduled task removes stored tool results older than `tool_result_cache_ttl`, so a result can stay up to an hour longer. Stored results can contain customer and order data. Lower the value to keep them shorter, but not below `3600`, because a link to a stored result is valid for one hour. The cleanup only runs where [scheduled tasks](../../../guides/hosting/infrastructure/scheduled-task.md) are consumed. See [Large tool results](./tools-reference.md#large-tool-results).
 
@@ -80,20 +80,20 @@ Each user and each integration has its own MCP allowlist. Which one applies depe
 
 The allowlist is stored per capability type (`tools`, `resources`, `prompts`). A JSON array restricts access to the listed names, and an empty array `[]` denies access to that capability type. What an unset value means depends on the Shopware version:
 
-| Stored value                                          | 6.7.16.0 and later            | Before 6.7.16.0                  |
+| Stored value                                          | Shopware 6.7.16.0 and later   | Before Shopware 6.7.16.0         |
 | ----------------------------------------------------- | ----------------------------- | -------------------------------- |
 | Column unset (`NULL`)                                 | Nothing allowed               | Everything allowed               |
 | Type key missing or `null`, such as `"prompts": null` | Nothing allowed for that type | Everything allowed for that type |
 | Array of names                                        | Only those names              | Only those names                 |
 | `[]`                                                  | Nothing allowed               | Nothing allowed                  |
 
-Starting with 6.7.16.0, there is no stored value that means "everything" for an integration or a non-admin user. A user or integration that Shopware cannot resolve, such as an unknown access key or an inactive user, is blocked as well. In the Administration, the **All** switch of an integration or non-admin user saves the list of capabilities that exist at that moment. Capabilities that a plugin or app adds later must be selected explicitly. For an admin user, the switch stores no list (`null`). This only matters if the user later loses admin rights, because they then have no MCP access until capabilities are selected. Values Shopware cannot read as a list of names, such as invalid JSON or an object instead of an array, also count as nothing selected.
+Starting with Shopware 6.7.16.0, there is no stored value that means "everything" for an integration or a non-admin user. A user or integration that Shopware cannot resolve, such as an unknown access key or an inactive user, is blocked as well. In the Administration, the **All** switch of an integration or non-admin user saves the list of capabilities that exist at that moment. Capabilities that a plugin or app adds later must be selected explicitly. For an admin user, the switch stores no list (`null`). This only matters if the user later loses admin rights, because they then have no MCP access until capabilities are selected. Values Shopware cannot read as a list of names, such as invalid JSON or an object instead of an array, also count as nothing selected.
 
 The three server-owned discovery tools are the exception for tool allowlists. They remain available so that clients can use the discovery flow, but their search results and toolsets contain only tools permitted by the effective allowlist. A user or integration without any selection therefore sees the three discovery tools, and they return nothing.
 
 Admin user accounts (`admin = true`) always bypass the allowlist regardless of auth mode. This applies to user accounts, not to integrations created with `--admin` (which bypasses ACL but still respects the per-integration allowlist).
 
-:::warning MCP access after the update to 6.7.16.0
+:::warning MCP access after the update to Shopware 6.7.16.0
 Existing integrations and non-admin users without an allowlist lose MCP access after the update. They still authenticate, but `tools/list` returns only the discovery tools, and calling a domain tool fails with `Tool "<name>" is not enabled in your MCP allowlist.` Before updating, write down which capabilities each integration uses. `bin/console debug:mcp` lists the exact tool names, and `bin/console debug:mcp --native` also lists prompt names and resource URIs. Afterwards, select them under **Settings → Integrations → Edit MCP Allowlist** or on the user detail page, or send them to the API:
 
 ```text
@@ -139,22 +139,22 @@ If the header is absent or invalid (i.e., not a valid UUID), Shopware ignores it
 
 When this header is present, and a valid user UUID is provided, Shopware applies the **intersection** of the integration allowlist and the user allowlist. A tool is only available if both the integration and the user have it enabled:
 
-| Integration allowlist | User allowlist           | Effective allowlist                            |
-| --------------------- | ------------------------ | ---------------------------------------------- |
-| `[tool-a, tool-b]`    | admin user               | `[tool-a, tool-b]`                             |
-| `[tool-a, tool-b]`    | `[tool-b, tool-c]`       | `[tool-b]`                                     |
-| `[tool-a]`            | `[]`                     | `[]` (nothing)                                 |
-| `[tool-a, tool-b]`    | unset                    | `[]` since 6.7.16.0, `[tool-a, tool-b]` before |
-| unset                 | `[tool-b]`               | `[]` since 6.7.16.0, `[tool-b]` before         |
-| `[tool-a, tool-b]`    | unknown or inactive user | `[]` since 6.7.16.0, `[tool-a, tool-b]` before |
+| Integration allowlist | User allowlist           | Effective allowlist                                     |
+| --------------------- | ------------------------ | ------------------------------------------------------- |
+| `[tool-a, tool-b]`    | admin user               | `[tool-a, tool-b]`                                      |
+| `[tool-a, tool-b]`    | `[tool-b, tool-c]`       | `[tool-b]`                                              |
+| `[tool-a]`            | `[]`                     | `[]` (nothing)                                          |
+| `[tool-a, tool-b]`    | unset                    | `[]` since Shopware 6.7.16.0, `[tool-a, tool-b]` before |
+| unset                 | `[tool-b]`               | `[]` since Shopware 6.7.16.0, `[tool-b]` before         |
+| `[tool-a, tool-b]`    | unknown or inactive user | `[]` since Shopware 6.7.16.0, `[tool-a, tool-b]` before |
 
-Admin users bypass the user side of the intersection, so the integration allowlist alone applies. Integrations never bypass the allowlist. Starting with 6.7.16.0, an app that forwards `sw-app-user-id` therefore needs an explicit integration allowlist, and every non-admin user needs their own selection.
+Admin users bypass the user side of the intersection, so the integration allowlist alone applies. Integrations never bypass the allowlist. Starting with Shopware 6.7.16.0, an app that forwards `sw-app-user-id` therefore needs an explicit integration allowlist, and every non-admin user needs their own selection.
 
 This pattern lets the app owner control which tools the integration may ever call, while users control which of those tools they personally allow the app to use on their behalf. Neither side can grant more than what the other has permitted.
 
 ### Allowed origins
 
-Since 6.7.17.0, both MCP endpoints check the `Origin` header of browser clients. The origin must match exactly, including scheme and port. Shopware accepts:
+Since Shopware 6.7.17.0, both MCP endpoints check the `Origin` header of browser clients. The origin must match exactly, including scheme and port. Shopware accepts:
 
 - The origin of `APP_URL` and of every sales channel domain, whichever of these hosts the request goes to. For example, a page on a sales channel domain may call `/api/_mcp` on the host of `APP_URL`.
 - The same origin as the request. The `Origin` header matches the scheme, host, and port the request was sent to, for example a page on `http://shop.example.com:8000` calling `http://shop.example.com:8000/api/_mcp`. This also covers a scheme or port that differs from `APP_URL`. The host itself still has to be the host of `APP_URL`, of a sales channel domain, or `localhost`, `127.0.0.1`, or `[::1]`. Otherwise, the request fails with HTTP 403 `Forbidden: Invalid Host header.`
@@ -183,7 +183,7 @@ The entry `*` accepts every origin. It turns the origin check off for all browse
 
 Shopware ships the configuration of the underlying `symfony/mcp-bundle`, and Symfony loads it automatically. You do not need to create or modify it for standard setups.
 
-Shopware has served both MCP endpoints since 6.7.11.0. Since 6.7.15.0, the configuration declares them as two servers under the bundle's `servers` key. Before that, Shopware registered the Store API server with its own services outside the bundle configuration. The following table lists the two servers:
+Shopware has served both MCP endpoints since Shopware 6.7.11.0. Since Shopware 6.7.15.0, the configuration declares them as two servers under the bundle's `servers` key. Before that, Shopware registered the Store API server with its own services outside the bundle configuration. The following table lists the two servers:
 
 | Server      | Endpoint          | Exposes                                                                  |
 | ----------- | ----------------- | ------------------------------------------------------------------------ |
@@ -198,7 +198,7 @@ You can add settings for a server in your own `config/packages/mcp.yaml`. Symfon
 
 ## Protocol revisions
 
-By default, both endpoints serve the session-based handshake revisions up to 2025-11-25. Since 6.7.17.0, they can also serve the stateless 2026-07-28 revision from the same URL. Switch it on per endpoint:
+By default, both endpoints serve the session-based handshake revisions up to 2025-11-25. Since Shopware 6.7.17.0, they can also serve the stateless 2026-07-28 revision from the same URL. Switch it on per endpoint:
 
 ```yaml
 shopware:
@@ -235,7 +235,7 @@ parameters:
     shopware.mcp.pagination_limit: 100
 ```
 
-On 6.7.14.x, the page size is the MCP bundle's `pagination_limit` option instead. Configure it with `mcp.pagination_limit` in `config/packages/mcp.yaml`. The bundle removed that option in 0.13.
+On Shopware 6.7.14.x, the page size is the MCP bundle's `pagination_limit` option instead. Configure it with `mcp.pagination_limit` in `config/packages/mcp.yaml`. The bundle removed that option in 0.13.
 
 Treat cursors as opaque values. Shopware applies the effective allowlist before pagination, so each page contains only capabilities the current user or integration may access, and a cursor is only meaningful for the user or integration that received it. An unknown, malformed, or out-of-range cursor is answered with the JSON-RPC error `-32602` and the message `Invalid value for pagination parameter "cursor"`.
 
@@ -247,11 +247,11 @@ MCP sessions track an ongoing conversation across multiple requests. The client 
 
 Each MCP server has its own session store. Session IDs are not namespaced per server, so a shared store would make a session created on `/api/_mcp` valid on `/store-api/_mcp`. The bundle refuses to build the container when two servers share the same storage location.
 
-Shopware defaults to a file-based session store per server, which writes to `%kernel.cache_dir%/mcp-sessions/<server>`, for example `mcp-sessions/admin` and `mcp-sessions/store_api`. Before 6.7.15.0, both endpoints wrote to `%kernel.cache_dir%/mcp-sessions/`. Sessions that existed before the update are not carried over, on either endpoint, so every MCP client initializes once more.
+Shopware defaults to a file-based session store per server, which writes to `%kernel.cache_dir%/mcp-sessions/<server>`, for example `mcp-sessions/admin` and `mcp-sessions/store_api`. Before Shopware 6.7.15.0, both endpoints wrote to `%kernel.cache_dir%/mcp-sessions/`. Sessions that existed before the update are not carried over, on either endpoint, so every MCP client initializes once more.
 
 Enabled toolsets are stored separately, in the `mcp_toolset_session` database table, keyed on the `Mcp-Session-Id` header only, not per user and not per integration. Rows are deleted when the client ends the session with `DELETE /api/_mcp` or `DELETE /store-api/_mcp`. Sessions that are abandoned without a `DELETE` are cleaned up by the daily `mcp_toolset_session.cleanup` scheduled task, which checks the session stores of both servers. The scheduler must run in production.
 
-Since 6.7.17.0, a session on `/api/_mcp` belongs to the user or integration that sent `initialize`. For an integration that forwards `sw-app-user-id`, the session also belongs to that user. A request with the `Mcp-Session-Id` of a session that belongs to another user or integration gets the same HTTP 404 `Session not found or has expired.` as an unknown session. The session stays valid when the client gets a new access token for the same user or integration. Sessions opened before the update have no owner and are answered with 404 once. MCP clients start a new session on 404. `/store-api/_mcp` sessions are not bound.
+Since Shopware 6.7.17.0, a session on `/api/_mcp` belongs to the user or integration that sent `initialize`. For an integration that forwards `sw-app-user-id`, the session also belongs to that user. A request with the `Mcp-Session-Id` of a session that belongs to another user or integration gets the same HTTP 404 `Session not found or has expired.` as an unknown session. The session stays valid when the client gets a new access token for the same user or integration. Sessions opened before the update have no owner and are answered with 404 once. MCP clients start a new session on 404. `/store-api/_mcp` sessions are not bound.
 
 The `session` options of each server select the store:
 
@@ -317,13 +317,13 @@ Both must report the class `Mcp\Server\Session\Psr16SessionStore`, with the pref
 
 #### List change notifications on several servers
 
-When an app with MCP capabilities is installed, updated, activated, deactivated, or deleted, Shopware sends `notifications/tools/list_changed`, or the prompt or resource variant, to the sessions on `/api/_mcp`. Since 6.7.17.0, an edit of the MCP allowlist of an integration or a user, through any API, and a change of a user's `admin` flag send them as well.
+When an app with MCP capabilities is installed, updated, activated, deactivated, or deleted, Shopware sends `notifications/tools/list_changed`, or the prompt or resource variant, to the sessions on `/api/_mcp`. Since Shopware 6.7.17.0, an edit of the MCP allowlist of an integration or a user, through any API, and a change of a user's `admin` flag send them as well.
 
-Starting with 6.7.16.0, an app change increments a version per capability list in the `mcp_list_version` database table. On every request, Shopware compares these versions with the ones stored in the session and queues the notification for the lists that changed. This works on any number of servers without further configuration, as long as the session store is shared. Clients on the stateless 2026-07-28 revision read the same versions, see [Protocol revisions](#protocol-revisions).
+Starting with Shopware 6.7.16.0, an app change increments a version per capability list in the `mcp_list_version` database table. On every request, Shopware compares these versions with the ones stored in the session and queues the notification for the lists that changed. This works on any number of servers without further configuration, as long as the session store is shared. Clients on the stateless 2026-07-28 revision read the same versions, see [Protocol revisions](#protocol-revisions).
 
-On 6.7.14.x and 6.7.15.x, Shopware kept a registry of active sessions in `cache.system`, which is local to each server. Only sessions on the server that processed the app change were notified, unless `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache` pointed at a shared pool and a shared [lock store](../../../guides/hosting/performance/lock-store.md) was configured. Remove those overrides when you update to 6.7.16.0. The services no longer exist, and MCP notifications no longer need a shared lock.
+On Shopware 6.7.14.x and Shopware 6.7.15.x, Shopware kept a registry of active sessions in `cache.system`, which is local to each server. Only sessions on the server that processed the app change were notified, unless `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache` pointed at a shared pool and a shared [lock store](../../../guides/hosting/performance/lock-store.md) was configured. Remove those overrides when you update to Shopware 6.7.16.0. The services no longer exist, and MCP notifications no longer need a shared lock.
 
-On 6.7.14.x, the bundle has no per-server session options. There, override the `mcp.session.store` service with a `Mcp\Server\Session\Psr16SessionStore` that receives `@mcp.session.cache_psr16` and a TTL. Remove that override when you update to 6.7.15.0, because Shopware no longer uses the `mcp.session.store` service.
+On Shopware 6.7.14.x, the bundle has no per-server session options. There, override the `mcp.session.store` service with a `Mcp\Server\Session\Psr16SessionStore` that receives `@mcp.session.cache_psr16` and a TTL. Remove that override when you update to Shopware 6.7.15.0, because Shopware no longer uses the `mcp.session.store` service.
 
 ## ACL and permissions
 
@@ -366,11 +366,11 @@ Since Shopware 6.7.15.0, `debug:mcp` lists tools only. `symfony/mcp-bundle` ship
 bin/console debug:mcp --native   # same as bin/console debug:mcp:native
 ```
 
-The `--tools` option is still accepted but has no effect. The `--prompts` and `--resources` options were removed in 6.7.15.0.
+The `--tools` option is still accepted but has no effect. The `--prompts` and `--resources` options were removed in Shopware 6.7.15.0.
 
 If a capability carries an MCP attribute but no server exposes it, `debug:mcp` prints a warning below the tool list. Such a capability is unreachable on both endpoints.
 
-Since 6.7.16.0, `debug:mcp` also warns about plugin or bundle tools that were moved from the reserved `discovery` group to `other`.
+Since Shopware 6.7.16.0, `debug:mcp` also warns about plugin or bundle tools that were moved from the reserved `discovery` group to `other`.
 
 Drill into a single capability by name:
 
@@ -384,7 +384,7 @@ See the registry from a specific integration's perspective (honors its per-integ
 bin/console debug:mcp --integration=SWIA...
 ```
 
-The integration filter applies to the Admin API server only. Store API tools are listed unfiltered. Starting with 6.7.16.0, the command prints this note for an integration whose allowlist grants no tools, including an unset allowlist:
+The integration filter applies to the Admin API server only. Store API tools are listed unfiltered. Starting with Shopware 6.7.16.0, the command prints this note for an integration whose allowlist grants no tools, including an unset allowlist:
 
 ```text
 Integration "<key>": no tools allowed. Integrations have no administrator bypass, so an unset MCP allowlist grants nothing.
@@ -406,9 +406,9 @@ Both MCP endpoints are rate limited with their own buckets, configured under `sh
 | `mcp_admin_api` | `/api/_mcp`       | User or integration, falling back to client IP  | 300 per minute |
 | `mcp_store_api` | `/store-api/_mcp` | Sales channel and context token, plus client IP | 120 per minute |
 
-Since 6.7.17.0, `mcp_admin_api` counts the requests of a user or integration. A new or refreshed access token continues in the same bucket, and all MCP clients of one user share it. An integration has one bucket, whichever user it acts for with `sw-app-user-id`. Requests without a known user or integration are counted per client IP. Before 6.7.17.0, the bucket was keyed on the access token, so a new token started with a fresh limit.
+Since Shopware 6.7.17.0, `mcp_admin_api` counts the requests of a user or integration. A new or refreshed access token continues in the same bucket, and all MCP clients of one user share it. An integration has one bucket, whichever user it acts for with `sw-app-user-id`. Requests without a known user or integration are counted per client IP. Before Shopware 6.7.17.0, the bucket was keyed on the access token, so a new token started with a fresh limit.
 
-Starting with 6.7.16.0, both use the `sliding_window` policy. A client may send at most the limit within any 60-second window, and there is no lockout. The Store API limit applies to the context and to the client IP separately. Exceeding a limit returns HTTP 429 with `MCP endpoint throttled for <seconds> seconds.` in the response body; no `Retry-After` header is sent.
+Starting with Shopware 6.7.16.0, both use the `sliding_window` policy. A client may send at most the limit within any 60-second window, and there is no lockout. The Store API limit applies to the context and to the client IP separately. Exceeding a limit returns HTTP 429 with `MCP endpoint throttled for <seconds> seconds.` in the response body; no `Retry-After` header is sent.
 
 To change the limits, override the buckets:
 
@@ -428,9 +428,9 @@ shopware:
                 interval: '60 seconds'
 ```
 
-Before 6.7.16.0, both used the `time_backoff` policy with additional 10-minute limits of 1000 and 600 requests, and reset after one hour. Once the first limit was reached, that policy accepted only one request per interval, so a busy client got HTTP 429 on almost every call. If you override these buckets, set `policy`, `limit`, and `interval`. The `reset` and `limits` keys only apply to `time_backoff`.
+Before Shopware 6.7.16.0, both used the `time_backoff` policy with additional 10-minute limits of 1000 and 600 requests, and reset after one hour. Once the first limit was reached, that policy accepted only one request per interval, so a busy client got HTTP 429 on almost every call. If you override these buckets, set `policy`, `limit`, and `interval`. The `reset` and `limits` keys only apply to `time_backoff`.
 
-## Upgrading to 6.7.17.0
+## Upgrading to Shopware 6.7.17.0
 
 Shopware 6.7.17.0 changes the following:
 
@@ -446,7 +446,7 @@ Shopware 6.7.17.0 changes the following:
 - **MCP bundle:** Shopware requires `symfony/mcp-bundle` 0.15 and `mcp/sdk` 0.9. A tool that declares an `outputSchema` has its `structuredContent` validated against it, and a result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array. A tool whose `inputSchema` has a `properties` member that is not an object, or a `required` member that is not a list, is rejected when it is registered. `#[CompletionProvider]` no longer takes `providerClass`; pass the class to `provider` instead.
 - **Protocol revisions:** Both endpoints can serve the stateless 2026-07-28 revision. It is off by default, see [Protocol revisions](#protocol-revisions).
 
-## Upgrading to 6.7.16.0
+## Upgrading to Shopware 6.7.16.0
 
 Shopware 6.7.16.0 changes these MCP defaults:
 
@@ -457,7 +457,7 @@ Shopware 6.7.16.0 changes these MCP defaults:
 - **Tool results:** Results carry `structuredContent` and `isError`. Stored results use signed links that expire after one hour and are removed after `tool_result_cache_ttl`, see [Response format](./tools-reference.md#response-format).
 - **MCP bundle:** Shopware requires `symfony/mcp-bundle` 0.14.1, still on `mcp/sdk` 0.8. A `%` in the metadata of a tagged tool, prompt, or resource is now kept as written. If you wrote `%%` as a workaround, remove it. App capabilities are not affected.
 
-## Upgrading to 6.7.15.0
+## Upgrading to Shopware 6.7.15.0
 
 Shopware 6.7.15.0 updates `symfony/mcp-bundle` to 0.13 and `mcp/sdk` to 0.8. Plugins and apps that register tools, prompts, or resources through the `shopware.mcp.*` or `shopware.store_api_mcp.*` tags or through `Resources/mcp.xml` need no changes.
 

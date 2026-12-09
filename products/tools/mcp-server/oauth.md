@@ -114,7 +114,7 @@ Access tokens are valid for `shopware.api.access_token_ttl` (default 10 minutes)
 
 ## Revoke access
 
-There is no revocation of a single client session in 6.7.17.0. These actions revoke the refresh tokens of every client of a user, including all other MCP clients and the Administration:
+There is no revocation of a single client session in Shopware 6.7.17.0. These actions revoke the refresh tokens of every client of a user, including all other MCP clients and the Administration:
 
 - Logging out of the Administration. The clients lose access once their current access token expires, at most `access_token_ttl` later.
 - Changing the user's password, or deactivating or deleting the user. This also invalidates the user's access tokens immediately.
@@ -171,16 +171,16 @@ Shopware does not serve `/.well-known/oauth-authorization-server` or `/.well-kno
 
 ## Troubleshooting
 
-| Symptom                                                                                | Cause                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` with `invalid_client` (`Client authentication failed`) instead of the login page | The client ID is not registered under `shopware.api.oauth_clients`, or the cache was not cleared after adding it                                                           |
-| `400` with `FRAMEWORK__OAUTH_INVALID_REDIRECT_URI` instead of the login page           | The redirect URI the client sent doesn't match a registered one exactly, for example a different `localhost` port                                                          |
-| `400` with `FRAMEWORK__OAUTH_INSECURE_REDIRECT_URI`                                    | The redirect URI uses `http` on a host other than `localhost`, `127.0.0.1`, or `[::1]`                                                                                     |
-| Token request fails with `invalid_target`                                              | The Administration was built before 6.7.17.0 and drops `resource` on the consent page. Rebuild the Administration. The error also occurs when `resource` names another URL |
-| The client finds no login, or the metadata URL answers `404`                           | The shop runs on plain `http`, or it is installed in a subdirectory without the [rewrite](#installations-in-a-subdirectory)                                                |
-| Connected, but the discovery tools find no tools                                       | The user has no MCP allowlist selection, see [What the token allows](#what-the-token-allows)                                                                               |
-| Another Admin API call with the MCP token answers `401`                                | Expected. A token issued for the MCP endpoint works only there                                                                                                             |
-| claude.ai can't connect at all                                                         | The shop isn't reachable from Anthropic's IP addresses, or it uses a port other than 443                                                                                   |
+| Symptom                                                                                | Cause                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------- |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `401` with `invalid_client` (`Client authentication failed`) instead of the login page | The client ID is not registered under `shopware.api.oauth_clients`, or the cache was not cleared after adding it                                                                    |
+| `400` with `FRAMEWORK__OAUTH_INVALID_REDIRECT_URI` instead of the login page           | The redirect URI the client sent doesn't match a registered one exactly, for example a different `localhost` port                                                                   |
+| `400` with `FRAMEWORK__OAUTH_INSECURE_REDIRECT_URI`                                    | The redirect URI uses `http` on a host other than `localhost`, `127.0.0.1`, or `[::1]`                                                                                              |
+| Token request fails with `invalid_target`                                              | The Administration was built before Shopware 6.7.17.0 and drops `resource` on the consent page. Rebuild the Administration. The error also occurs when `resource` names another URL |
+| The client finds no login, or the metadata URL answers `404`                           | The shop runs on plain `http`, or it is installed in a subdirectory without the [rewrite](#installations-in-a-subdirectory)                                                         |
+| Connected, but the discovery tools find no tools                                       | The user has no MCP allowlist selection, see [What the token allows](#what-the-token-allows)                                                                                        |
+| Another Admin API call with the MCP token answers `401`                                | Expected. A token issued for the MCP endpoint works only there                                                                                                                      |
+| claude.ai can't connect at all                                                         | The shop isn't reachable from Anthropic's IP addresses, or it uses a port other than 443                                                                                            |
 
 OAuth errors of the Admin API carry `error`, `error_description`, and, when known, `hint` at the top level of the response body (RFC 6749, section 5.2), next to the existing `errors` array.
 
