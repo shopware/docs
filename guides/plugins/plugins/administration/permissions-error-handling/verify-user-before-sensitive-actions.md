@@ -52,8 +52,13 @@ Component.register('swag-basic-example', {
             return this.userVerificationService
                 .verify()
                 .then((context) => this.userRepository.save(this.user, context))
-                .catch(() => {
-                    // The user closed the modal. Nothing was saved.
+                .catch((error) => {
+                    if (error.isCancelled) {
+                        // The user closed the modal. Nothing was saved.
+                        return;
+                    }
+
+                    throw error;
                 });
         },
     },
@@ -67,6 +72,8 @@ If `verify()` is called while a verification is already open, the second call jo
 ## Handle a cancelled verification
 
 The promise rejects with a `UserVerificationError` when the user closes the modal. Its `isCancelled` property is `true` in that case, and you usually do not show a message for it.
+
+The same `catch` also receives errors from the action itself, such as a failed save. Ignore only the cancelled verification and handle every other error as you would without the verification, as the example above does by throwing it again.
 
 A failed sign-in at the identity provider does not reject the promise. The service tells the user what went wrong and keeps the modal open for another try.
 
