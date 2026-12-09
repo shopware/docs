@@ -172,7 +172,7 @@ Shopware does not serve `/.well-known/oauth-authorization-server` or `/.well-kno
 ## Troubleshooting
 
 | Symptom                                                                                | Cause                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------- |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `401` with `invalid_client` (`Client authentication failed`) instead of the login page | The client ID is not registered under `shopware.api.oauth_clients`, or the cache was not cleared after adding it                                                                    |
 | `400` with `FRAMEWORK__OAUTH_INVALID_REDIRECT_URI` instead of the login page           | The redirect URI the client sent doesn't match a registered one exactly, for example a different `localhost` port                                                                   |
 | `400` with `FRAMEWORK__OAUTH_INSECURE_REDIRECT_URI`                                    | The redirect URI uses `http` on a host other than `localhost`, `127.0.0.1`, or `[::1]`                                                                                              |
