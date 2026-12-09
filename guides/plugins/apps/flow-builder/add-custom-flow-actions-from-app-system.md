@@ -120,7 +120,7 @@ A single flow action would look like this:
         <description>Slack send message description</description>
         <description lang="de-DE">Dies ist die Beispielbeschreibung für app</description>
         <url>https://hooks.slack.com/services/{id}</url>
-        <sw-icon>default-communication-speech-bubbles</sw-icon>
+        <sw-icon>regular-envelope</sw-icon>
         <icon>slack.png</icon>
         <requirements>orderAware</requirements>
         <requirements>customerAware</requirements>
@@ -135,7 +135,7 @@ A single flow action would look like this:
 | label        | yes      | A name to be shown for your action in the actions list or action modal title                                                                        |
 | badge        | no       | An attached badge shown behind the label in the action modal title                                                                                  |
 | description  | yes      | Detailed information for your action                                                                                                                |
-| sw-icon      | no       | An icon component name from the [icon library](https://shopware.design/icons/)                                                                      |
+| sw-icon      | no       | An icon component name from the [icon library](https://developer.shopware.com/resources/meteor-icon-kit/)                                           |
 | icon         | no       | Alternatively, a path to your action icon. In the case you define both `<sw-icon>` and `<icon>`, the `<icon>` will be take precedence in this case. |
 | requirements | yes      | Available action triggers, read more below                                                                                                          |
 | url          | yes      | External webhook location. Shopware will call this URL when the action is executed                                                                  |
