@@ -328,7 +328,7 @@ See [Recompile the theme after a CDN domain change](#optional-recompile-the-them
    - Run `sw-paas application deploy get` to check application status
 
 2. **Check Shopware configuration**
-   - Ensure domain is associated with a storefront in Shopware admin (Step 6)
+   - Ensure the domain is associated with a storefront in Shopware admin (Step 6)
    - Verify sales channel configuration
 
 3. **Clear caches**
