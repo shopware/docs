@@ -257,13 +257,19 @@ For resources, the request body uses `tool` for the resource name and includes t
 }
 ```
 
-The response must be a JSON object with a `text` string, or a `blob` string with base64-encoded data:
+The response must be a JSON object with a `text` string:
 
 ```json
-{"uri": "my-erp://erp-status", "mimeType": "application/json", "text": "{\"connected\": true}"}
+{"mimeType": "application/json", "text": "{\"connected\": true}"}
 ```
 
-Shopware uses the URI declared in `mcp.xml`. A non-empty `mimeType` in the response takes precedence over the `mime-type` in `mcp.xml`. Since Shopware 6.7.17.0, a plain-text response is no longer accepted. Wrap the content in a JSON object.
+For binary content, return a `blob` string with base64-encoded data instead of `text`:
+
+```json
+{"mimeType": "image/png", "blob": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="}
+```
+
+A `uri` field in the response is optional and ignored. Shopware always uses the URI declared in `mcp.xml`. A non-empty `mimeType` in the response takes precedence over the `mime-type` in `mcp.xml`. Since Shopware 6.7.17.0, a plain-text response is no longer accepted. Wrap the content in a JSON object.
 
 Since 6.7.17.0, invalid JSON, malformed messages or resource contents, and a `{"success": false, "error": "..."}` response produce an MCP error for the client. The error carries your `error` message, or a message that names the prompt or resource and what is wrong with the response.
 
@@ -338,7 +344,7 @@ bin/console debug:mcp
 
 The list covers tools only, and the Handler column shows `(app-provided)` for app tools. `bin/console debug:mcp <name>` shows one capability, including its handler, for a tool, prompt, or resource. To see what a specific integration can reach (respecting its per-integration allowlist), pass `--integration=SWIA...` with the integration's access key.
 
-Starting with Shopware 6.7.16.0, integrations and non-admin users can only call your tools after they are selected in their MCP allowlist. Tell operators which tools to select, see [Per-principal allowlist](../../../products/tools/mcp-server/configuration.md#per-principal-allowlist).
+Starting with Shopware 6.7.16.0, integrations and non-admin users can only call your tools after they are selected in their MCP allowlist. Tell operators which tools to select, see [Allowlist per user or integration](../../../products/tools/mcp-server/configuration.md#per-principal-allowlist).
 
 ## Further reading
 

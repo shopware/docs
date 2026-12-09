@@ -15,7 +15,7 @@ This functionality is available starting with Shopware 6.7.14.0, which provides 
 :::
 
 ::: warning
-The `dryRun` contract is a temporary solution. A future Shopware release is expected to replace it with standard MCP tool annotations. Treat this guide as a workaround until the stable solution is in place. Since Shopware 6.7.17.0, core tools send these annotations, and your tools can declare them as well, see [Tool annotations](./tools-reference.md#tool-annotations).
+The `dryRun` contract is a temporary solution. A future release is expected to replace it with the standard MCP tool annotations. Until then, Copilot decides about approval as this page describes: by the `dryRun` parameter in the input schema. Since Shopware 6.7.17.0, core tools send the annotations, and your tools can declare them as well, see [Tool annotations](./tools-reference.md#tool-annotations). Declaring annotations doesn't replace `dryRun`.
 :::
 
 ## Prerequisites
@@ -256,7 +256,7 @@ Copilot as a service does not have access to tables created by your plugin/app. 
 The `dryRun` contract is Copilot's first mechanism for safely running tools it hasn't seen before. It has two known gaps:
 
 * Tools that change data but can't offer a meaningful preview, such as file uploads, cannot use this approval flow. If published without `dryRun`, they are treated as read-only and may execute immediately without merchant approval, so expose them only when that behavior is acceptable.
-* The contract relies on a naming convention. Since Shopware 6.7.17.0, core tools send the standard MCP tool annotations, including `readOnlyHint`. Declare them on your tools with the `annotations` argument of `#[McpTool]`. Copilot honors those when present. Declaring `dryRun` remains supported, so tools written against this guide don't need changes.
+* The contract relies on a naming convention. Since Shopware 6.7.17.0, you can also declare the standard MCP tool annotations, such as `readOnlyHint` and `destructiveHint`, with the `annotations` argument of `#[McpTool]`. Other MCP clients use them to decide when to ask the user. For the Copilot approval step, declare `dryRun` as well.
 
 ## Checklist before you publish
 
@@ -265,6 +265,7 @@ The `dryRun` contract is Copilot's first mechanism for safely running tools it h
 * Preview calls validate fully and write nothing.
 * Commit calls work from the arguments alone and are safe to repeat.
 * Descriptions explain when to use the tool and mention the `dryRun` behavior.
+* Since Shopware 6.7.17.0, tools also declare annotations that match their behavior: `readOnlyHint: true` on read-only tools, `destructiveHint: true` on tools that change or remove data. Write tools still declare `dryRun`.
 * Privileges are declared and checked.
 
 Now that your tools follow the approval contract, see [MCP Support in Shopware](./index.md) for the full list of tool, resource, and prompt extension points the MCP server offers.

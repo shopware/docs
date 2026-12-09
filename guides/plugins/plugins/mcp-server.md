@@ -20,7 +20,7 @@ For remote/webhook-based capabilities, see [Extending via App](../apps/mcp-serve
 :::info Version requirements
 This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See [Configuration](../../../products/tools/mcp-server/configuration.md) for details.
 
-The examples use the `McpToolResponse` helpers that end in `Result`, such as `successResult()`, which exist since 6.7.17.0. On earlier versions, tools return the string of `success()` and `error()`, see [Returning a string is deprecated](#step-1-create-the-tool-class).
+The examples use APIs added in 6.7.17.0: the `McpToolResponse` helpers that end in `Result`, such as `successResult()`, and the `description` argument of `#[McpToolGroup]`. On earlier versions, return the string of `success()` and `error()` instead, see [Returning a string is deprecated](#returning-a-string-is-deprecated), and leave out the `description` argument. The `annotations` argument of `#[McpTool]` comes from the MCP SDK and also works on 6.7.16.0.
 :::
 
 ## Naming convention
@@ -50,7 +50,7 @@ custom/plugins/SwagMyPlugin/
 
 ## Step 1: Create the tool class
 
-The `#[McpTool]` attribute must be on the **class**, not on `__invoke()`. Extend `McpToolResponse` to get the helpers that build the result, and return a `McpToolResult`.
+The example needs Shopware 6.7.17.0 or later, see [Version requirements](#extending-the-mcp-server-via-plugin). The `#[McpTool]` attribute must be on the **class**, not on `__invoke()`. Extend `McpToolResponse` to get the helpers that build the result, and return a `McpToolResult`.
 
 ```php
 <?php declare(strict_types=1);
@@ -125,13 +125,28 @@ class MyTool extends McpToolResponse
 - Declare `__invoke(): McpToolResult` and return the result of `$this->successResult()` or `$this->errorResult()`. `successResult()` takes the data, the metadata, and an optional summary for the model. Shopware renders the result in the format of the client's protocol revision and stores results larger than about 100 KB, see [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format). A tool that only has text for the model returns `McpToolResult::text('…')`.
 - Pass a stable error code as the second argument of `$this->errorResult()`, such as `McpToolError::NOT_FOUND` or `McpToolError::INVALID_ARGUMENTS` from `Shopware\Core\Framework\Mcp\Result\McpToolError`. The default is `McpToolError::TOOL_ERROR`. The third argument takes error details, such as the rejected fields.
 - Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations).
-- A tool that declares an `outputSchema` has its `structuredContent` validated against it since 6.7.17.0. A result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array.
+- A tool can declare the JSON Schema of its result with the `outputSchema` argument of `#[McpTool]`. Since 6.7.17.0, the MCP SDK validates `structuredContent` against it. A result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array:
+
+    ```php
+    #[McpTool(
+        name: 'swag-my-plugin-order-count',
+        description: 'Count the orders of a customer.',
+        outputSchema: [
+            'type' => 'object',
+            'properties' => ['count' => ['type' => 'integer']],
+            'required' => ['count'],
+        ],
+    )]
+    ```
+
 - Since 6.7.16.0, a `%` in a description or schema is kept as written. Before, text between two `%` without whitespace, such as "5%-10%", was read as a container parameter and broke the MCP endpoint. If you wrote `%%` as a workaround, remove it, otherwise the description now shows `%%`.
 
-:::warning Returning a string is deprecated
+### Returning a string is deprecated
+
+:::warning
 Before 6.7.17.0, tools returned the `{"success": …}` JSON string that `$this->success()`, `$this->error()`, and the other string helpers build. Since 6.7.17.0, returning a string from a PHP tool is deprecated, whether it is built with the helpers, by hand, or is plain text. It keeps working in 6.7, including for tools that declare `__invoke(): string`, but it can't carry a summary or error details.
 
-The string helpers are marked `@deprecated tag:v6.8.0`. They trigger a deprecation and throw once the `v6.8.0.0` feature flag is active, so run your tests with the flag to find the calls that are left. Replace each with its counterpart:
+The string helpers are marked `@deprecated tag:v6.8.0`. They trigger a deprecation and throw once the `v6.8.0.0` feature flag is active. To find the calls that are left, run your tests with `V6_8_0_0=1` in your `.env.local` or test environment, see [Testing upcoming changes with feature flags](../../upgrades-migrations/testing-upcoming-changes.md). Replace each with its counterpart:
 
 | Deprecated                 | Replacement                      |
 | -------------------------- | -------------------------------- |
@@ -144,7 +159,7 @@ The string helpers are marked `@deprecated tag:v6.8.0`. They trigger a deprecati
 | `executeWithDryRun()`      | `executeWithDryRunResult()`      |
 | Plain text                 | `McpToolResult::text('…')`       |
 
-The PHPStan rule `shopware.mcpToolLegacyStringResult` reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing. In 6.7 it is not part of the rule set that extensions include, so add it to the `rules` of your `phpstan.neon` to check your tools:
+The PHPStan rule `shopware.mcpToolLegacyStringResult` reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing. It is in `core-rules.neon`, not in the `rules.neon` that [Required privileges](#required-privileges) uses, so add it to the `rules` of your `phpstan.neon` to check your tools:
 
 ```neon
 rules:
@@ -216,7 +231,16 @@ Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPriv
 #[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never shop data.')]
 ```
 
-The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither attribute, or both. `shopware.mcpStoreApiToolAdminAcl` reports `#[McpToolRequires]` or a `requirePrivilegeResult()` call in a Store API tool, because Admin ACL privileges don't exist in a sales channel context. Both rules are part of the rule set that extensions include. They only report when `parameters.symfony.containerXmlPath` points to a compiled container that registers your tools.
+The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither attribute, or both. `shopware.mcpStoreApiToolAdminAcl` reports `#[McpToolRequires]` or a `requirePrivilegeResult()` call in a [Store API tool](../../../products/tools/mcp-server/store-api.md), because Admin ACL privileges don't exist in a sales channel context. Both rules are in the `rules.neon` that ships with `shopware/core`. They read your services from the compiled container through [`phpstan/phpstan-symfony`](https://github.com/phpstan/phpstan-symfony), so they only report when `parameters.symfony.containerXmlPath` points to the container XML of a shop with your plugin installed. Adjust the paths in this `phpstan.neon` to your setup:
+
+```neon
+includes:
+    - vendor/shopware/core/DevOps/StaticAnalyze/PHPStan/rules.neon
+
+parameters:
+    symfony:
+        containerXmlPath: var/cache/dev_h<hash>/Shopware_Core_KernelDevDebugContainer.xml
+```
 
 ## Step 4: Register the service
 
@@ -319,7 +343,32 @@ class MyPluginConfigResource
 }
 ```
 
-Since 6.7.17.0, answers on the stateless 2026-07-28 protocol revision can carry cache hints. A resource sets its own hint by returning a `Mcp\Schema\Result\ReadResourceResult` with `ttlMs` and `cacheScope`. Only set them on that revision, which `RequestContext::getProtocolVersion()->isModern()` tells. Without a hint, the resource is not cached. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
+Since 6.7.17.0, answers on the stateless 2026-07-28 protocol revision can carry cache hints. Without a hint, the resource is not cached. A resource sets its own hint by returning a `Mcp\Schema\Result\ReadResourceResult` with `ttlMs` and `cacheScope`. Only set them on that revision. To tell the revision, add a `Mcp\Server\RequestContext` parameter to `__invoke()`. The MCP SDK injects it, and `getProtocolVersion()->isModern()` is `true` on 2026-07-28:
+
+```php
+use Mcp\Capability\Attribute\McpResource;
+use Mcp\Schema\Content\TextResourceContents;
+use Mcp\Schema\Enum\CacheScope;
+use Mcp\Schema\Result\ReadResourceResult;
+use Mcp\Server\RequestContext;
+
+#[McpResource(uri: 'swag-my-plugin://config', name: 'swag-my-plugin-config', description: 'Current configuration values.')]
+class MyPluginConfigResource
+{
+    public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
+    {
+        $hinted = $requestContext?->getProtocolVersion()->isModern() ?? false;
+
+        return new ReadResourceResult(
+            [new TextResourceContents('swag-my-plugin://config', 'application/json', json_encode(['key' => 'value']))],
+            $hinted ? 60_000 : null,
+            $hinted ? CacheScope::Private : null,
+        );
+    }
+}
+```
+
+Use `CacheScope::Private` for data that depends on the caller, because a shared cache must not hand one caller's answer to another. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
 
 ## Extending via Symfony bundle
 

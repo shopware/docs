@@ -12,14 +12,14 @@ This page documents all built-in tools, resources, and the system prompt provide
 
 ## Response format
 
-Every tool call returns a standard MCP `CallToolResult`. Since Shopware 6.7.17.0, its format depends on the protocol revision the client negotiated. Before 6.7.17.0, it depended on the `v6.8.0.0` feature flag.
+Every tool call returns a standard MCP `CallToolResult`. Its format depends on the protocol revision the client negotiated.
 
 ### Clients on 2025-06-18 and later
 
 These clients get the MCP format:
 
 - **Text blocks:** The first text block is the result data as plain JSON, or the error message for a failed call. The summary, if the tool sends one, and the metadata (`{"_meta": …}`) follow as text blocks of their own. A failed call sends its details (`{"details": …}`) after the message.
-- **`structuredContent`** holds the data, so clients don't need to parse JSON out of the text. On revisions before 2026-07-28, data that is not a JSON object, such as a list of rows, is wrapped as `{"result": …}`. When the result has metadata for the model, such as `dryRun`, `total`, or a summary, `structuredContent` carries it under the reserved key `_meta`: next to the keys of an object, or as `{"result": …, "_meta": …}` for a list or a scalar. A tool that declares an `outputSchema` gets exactly its data in `structuredContent`.
+- **`structuredContent`** holds the data, so clients don't need to parse JSON out of the text. When the result has metadata for the model, such as `dryRun`, `total`, or a summary, `structuredContent` carries it under the reserved key `_meta`: next to the keys of an object, or as `{"result": …, "_meta": …}` for a list or a scalar, on every revision. Without such metadata, a list or a scalar is wrapped as `{"result": …}` on 2025-06-18 and 2025-11-25, which only allow an object. On 2026-07-28, it is sent as is, without the wrapper. A tool that declares an `outputSchema` gets exactly its data in `structuredContent`.
 - **`isError`** is `true` for a failed call. `structuredContent.error` then has `code`, `message`, and, if present, `details`.
 - **`_meta`** holds every metadata key with the prefix `shopware/`, such as `_meta["shopware/total"]`, and `_meta["shopware/generatedAt"]` with the time the result was created.
 
@@ -66,8 +66,6 @@ The `_meta` field is optional and used for pagination context, dry-run status, a
 
 The error `code` is stable and one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`. It is in `structuredContent.error.code`, and in the `code` of the legacy envelope.
 
-Before 6.7.17.0, every client got the legacy envelope as the first text block. Starting with 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the `v6.8.0.0` feature flag switched the text to the plain data.
-
 `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-entity-upsert`, `shopware-entity-delete`, and `shopware-theme-config` describe each parameter in their `inputSchema`. Parameters that take a JSON-encoded string, such as `criteria` or `aggregations`, state whether an object or an array is expected and include an example.
 
 When `shopware-entity-search`, `shopware-entity-read`, or `shopware-entity-aggregate` receives criteria or aggregations it cannot parse, the error message names every rejected element by its JSON pointer. The code is `invalid_arguments`:
@@ -77,6 +75,10 @@ Invalid criteria: /aggregations/0/avg/field: The aggregation should contain a "f
 ```
 
 Correct the named element and call the tool again.
+
+::: info Before Shopware 6.7.17.0
+The format depended on the `v6.8.0.0` feature flag, not on the protocol revision. Every client got the legacy envelope as the first text block. Since 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the feature flag switched the text to the plain data. See [Upgrading to 6.7.17.0](./configuration.md#upgrading-to-6-7-17-0).
+:::
 
 ## Discovery tools
 
@@ -99,7 +101,7 @@ Some clients can call a returned tool definition directly. Otherwise, find and e
 
 ### shopware-toolsets-list
 
-List toolsets available to the current principal. Each entry contains the toolset `name`, `title`, `description`, `tools` (the tool names it contains), and `enabled` — whether it is already active for the current session. A toolset whose tools are all denied by the allowlist is not listed at all.
+List toolsets available to the current user or integration. Each entry contains the toolset `name`, `title`, `description`, `tools` (the tool names it contains), and `enabled` — whether it is already active for the current session. A toolset whose tools are all denied by the allowlist is not listed at all.
 
 This tool has no parameters. A toolset named in [`?toolsets`](./getting-started.md#select-toolsets-when-connecting) reports `enabled: true` as well. Without an `Mcp-Session-Id` header, only those do. On the stateless 2026-07-28 revision, the tool is not advertised and answers a direct call with an error that points to `?toolsets=`.
 
@@ -140,23 +142,27 @@ Since 6.7.17.0, every core toolset has a description that tells a model which ta
 
 A tool result larger than about 100 KB of data is not returned inline. Shopware stores it and returns a link to a `shopware://tool-result/…` URI instead, which the client reads with `resources/read` through the matching resource template. This applies on both endpoints.
 
-Since Shopware 6.7.17.0, the result renderer makes this decision for every tool result in the `{"success": …}` envelope or returned as a `McpToolResult`: core tools, plugin and bundle tools, including those that build the envelope string by hand, and app tools. Before, only results built with `McpToolResponse::success()` were stored, and app tools were never offloaded. A result that is not in the envelope, such as plain text, is never stored. On 2025-06-18 and later, a tool that declares an `outputSchema` is never stored either, because a link carries no `structuredContent` that could match the schema. Such a tool has to keep its results small itself.
+The result renderer makes this decision for every tool result in the `{"success": …}` envelope or returned as a `McpToolResult`: core tools, plugin and bundle tools, including those that build the envelope string by hand, and app tools. A result that is not in the envelope, such as plain text, is never stored. On 2025-06-18 and later, a tool that declares an `outputSchema` is never stored either, because a link carries no `structuredContent` that could match the schema. Such a tool has to keep its results small itself.
 
 The limit applies to the rendered result, the text blocks plus `structuredContent`, and is set so that results are stored from about 100 KB of data. How the link reaches the client depends on the protocol revision:
 
 - **2025-06-18 and later:** a `resource_link` content block. `resources/read` returns the plain data. Metadata such as `total` comes with the link in the tool result.
 - **Before 2025-06-18:** `_meta.resourceUri` in the envelope. `resources/read` returns the `{"success": true, "data": …}` envelope.
 
-The linked result keeps the tool's summary, its own links, and its metadata up to 10 KB. Larger metadata values are named in `_meta.omittedMeta`. On 2025-06-18 and later, these values cannot be fetched, because the stored result holds only the data. Put large values into the data instead.
+The linked result keeps the tool's summary, cut at 2,000 bytes, and its metadata up to 10 KB. It also keeps the tool's own links: the `McpToolResultLink` entries a tool adds to its `McpToolResult`, sent as `resource_link` blocks next to the link to the stored result. Up to 20 of them, and up to 10 KB in total, are kept. The number of dropped links is in `_meta.omittedLinkCount`. Larger metadata values are named in `_meta.omittedMeta`. On 2025-06-18 and later, these values cannot be fetched, because the stored result holds only the data. Put large values into the data instead.
 
-Starting with Shopware 6.7.16.0, the URI is a signed pointer for the caller and expires after one hour. `_meta["shopware/expiresAt"]` holds the expiry, and `_meta.expiresAt` in the envelope. Read it on the same endpoint as the same caller:
+The URI is a signed pointer for the caller and expires after one hour. `_meta["shopware/expiresAt"]` holds the expiry, and `_meta.expiresAt` in the envelope. Read it on the same endpoint as the same caller:
 
 - On `/api/_mcp`, the same integration or user.
 - On `/store-api/_mcp`, the same sales channel and `sw-context-token`. A Store API call without `sw-context-token` gets its result inline, because no later request could read it back.
 
 The read works on any later request of that caller, with or without an MCP session. Any other caller gets `Tool result "<id>" not found. It may have expired or been stored by another caller.`
 
-Stored results are deleted when the client ends its session with `DELETE`, and otherwise by the hourly `mcp_tool_result_cache.cleanup` scheduled task after `shopware.mcp.tool_result_cache_ttl` seconds, 24 hours by default. See [Configuration](./configuration.md#shopware-mcp-configuration). Before 6.7.16.0, results were only removed when the session ended, and the Store API endpoint could not read its links back.
+The link stops working after one hour, but the stored row stays in the database until it is cleaned up. Stored results are deleted when the client ends its session with `DELETE`, and otherwise by the hourly `mcp_tool_result_cache.cleanup` scheduled task after `shopware.mcp.tool_result_cache_ttl` seconds, 24 hours by default. The setting only controls how long the data is kept, not how long the link works. See [Configuration](./configuration.md#shopware-mcp-configuration).
+
+::: info Before Shopware 6.7.17.0
+Only results built with `McpToolResponse::success()` were stored, and app tool results were never stored. Before 6.7.16.0, links were bound to the MCP session and did not expire, results were only removed when the session ended, and the Store API endpoint could not read its links back. See [Upgrading to 6.7.16.0](./configuration.md#upgrading-to-6-7-16-0).
+:::
 
 ## Dry-run behavior
 

@@ -9,17 +9,9 @@ meta:
 # Configuration
 
 :::info Version requirements
-This page describes Shopware 6.7.14.0 and later, where the MCP server is always enabled and progressive tool discovery is active.
+This page describes Shopware 6.7.17.0. The MCP server is always enabled since 6.7.14.0 and stays experimental until 6.8.0. On 6.7.11.0 to 6.7.13.x, enable it with `MCP_SERVER=1` in your `.env` file. Those versions have no progressive tool discovery. Since 6.7.14.0, the flag has no effect.
 
-On Shopware 6.7.11.0 to 6.7.13.x, the MCP server is gated behind the `MCP_SERVER` feature flag. Set `MCP_SERVER=1` in your `.env` file to enable the endpoint. Those versions advertise every allowed tool in `tools/list`; the discovery tools, tool groups, toolsets, cursor pagination, and `listChanged` notifications do not exist there.
-
-Starting with 6.7.14.0, the flag is removed and has no effect. Remove `MCP_SERVER` from your `.env` file. The MCP classes stay marked as experimental until 6.8.0.
-
-Starting with 6.7.15.0, Shopware runs on `symfony/mcp-bundle` 0.13. This changes the list page size setting, the session store configuration, the `debug:mcp` command, and some internal service IDs. See [Upgrading to 6.7.15.0](#upgrading-to-6-7-15-0).
-
-Starting with 6.7.16.0, an unset MCP allowlist grants nothing instead of everything, and Shopware runs on `symfony/mcp-bundle` 0.14. See [Upgrading to 6.7.16.0](#upgrading-to-6-7-16-0).
-
-Starting with 6.7.17.0, tool results follow the negotiated protocol revision, browser origins are checked, sessions and the Admin API rate limit belong to a user or integration, and Shopware runs on `symfony/mcp-bundle` 0.15. See [Upgrading to 6.7.17.0](#upgrading-to-6-7-17-0).
+For changes between versions, see [Upgrading to 6.7.17.0](#upgrading-to-6-7-17-0), [Upgrading to 6.7.16.0](#upgrading-to-6-7-16-0), and [Upgrading to 6.7.15.0](#upgrading-to-6-7-15-0).
 :::
 
 ## Shopware MCP configuration
@@ -73,9 +65,9 @@ An empty list (the default) means no compile-time restriction; all registered to
 
 Removing the discovery tools at compile time prevents clients from finding and enabling the remaining tools. The per-integration and per-user allowlists in the Administration are the primary controls for day-to-day access management.
 
-### Per-principal allowlist
+### Allowlist per user or integration {#per-principal-allowlist}
 
-Shopware applies a per-principal MCP allowlist depending on how the client authenticates:
+Each user and each integration has its own MCP allowlist. Which one applies depends on how the client authenticates:
 
 | Auth mode                                | Allowlist source                                                                          |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -95,14 +87,14 @@ The allowlist is stored per capability type (`tools`, `resources`, `prompts`). A
 | Array of names                                        | Only those names              | Only those names                 |
 | `[]`                                                  | Nothing allowed               | Nothing allowed                  |
 
-Starting with 6.7.16.0, there is no stored value that means "everything" for an integration or a non-admin user. A principal that Shopware cannot resolve, such as an unknown access key or an inactive user, is blocked as well. In the Administration, the **All** switch of an integration or non-admin user saves the list of capabilities that exist at that moment. Capabilities that a plugin or app adds later must be selected explicitly. For an admin user, the switch stores no list (`null`). This only matters if the user later loses admin rights, because they then have no MCP access until capabilities are selected. Values Shopware cannot read as a list of names, such as invalid JSON or an object instead of an array, also count as nothing selected.
+Starting with 6.7.16.0, there is no stored value that means "everything" for an integration or a non-admin user. A user or integration that Shopware cannot resolve, such as an unknown access key or an inactive user, is blocked as well. In the Administration, the **All** switch of an integration or non-admin user saves the list of capabilities that exist at that moment. Capabilities that a plugin or app adds later must be selected explicitly. For an admin user, the switch stores no list (`null`). This only matters if the user later loses admin rights, because they then have no MCP access until capabilities are selected. Values Shopware cannot read as a list of names, such as invalid JSON or an object instead of an array, also count as nothing selected.
 
-The three server-owned discovery tools are the exception for tool allowlists. They remain available so that clients can use the discovery flow, but their search results and toolsets contain only tools permitted by the effective allowlist. A principal without any selection therefore sees the three discovery tools, and they return nothing.
+The three server-owned discovery tools are the exception for tool allowlists. They remain available so that clients can use the discovery flow, but their search results and toolsets contain only tools permitted by the effective allowlist. A user or integration without any selection therefore sees the three discovery tools, and they return nothing.
 
 Admin user accounts (`admin = true`) always bypass the allowlist regardless of auth mode. This applies to user accounts, not to integrations created with `--admin` (which bypasses ACL but still respects the per-integration allowlist).
 
-:::warning Upgrading to 6.7.16.0
-Existing integrations and non-admin users without an allowlist lose MCP access after the update. They still authenticate, but `tools/list` returns only the discovery tools, and calling a domain tool fails with `Tool "<name>" is not enabled in your MCP allowlist.` Before updating, write down which capabilities each integration uses. Afterwards, select them under **Settings → Integrations → Edit MCP Allowlist** or on the user detail page, or send them to the API:
+:::warning MCP access after the update to 6.7.16.0
+Existing integrations and non-admin users without an allowlist lose MCP access after the update. They still authenticate, but `tools/list` returns only the discovery tools, and calling a domain tool fails with `Tool "<name>" is not enabled in your MCP allowlist.` Before updating, write down which capabilities each integration uses. `bin/console debug:mcp` lists the exact tool names, and `bin/console debug:mcp --native` also lists prompt names and resource URIs. Afterwards, select them under **Settings → Integrations → Edit MCP Allowlist** or on the user detail page, or send them to the API:
 
 ```text
 POST /api/_action/integration/{integrationId}/mcp-allowlist
@@ -121,7 +113,7 @@ POST /api/_action/user/{userId}/mcp-allowlist
 
 An allowlist stored as `{"tools": [...], "resources": null, "prompts": null}` keeps its tools and loses all resources and prompts. If you used the per-type **All** switch before, open the allowlist, switch **All** on again for each affected type, and save. Saving without a change writes the `null` values back. The switch now stores the explicit list of capabilities.
 
-Both routes now also require the matching entity privilege, `user:update` or `integration:update`, and answer `403` without it. The `users_and_permissions.editor` role already grants both privileges for users. For integrations, the **Edit MCP allowlist** permission only grants the action privilege. The role also needs the editor permission of **Settings → Integrations**, which grants `integration:update`. A custom role that only has the action privilege must be extended.
+Both routes now also require the matching entity privilege, `user:update` or `integration:update`, and answer `403` without it. In the role settings, the **Edit** permission of **Settings → Users & permissions** grants both privileges for users. For integrations, the **Edit MCP allowlist** permission under **Additional permissions → Integrations** is not enough on its own. The role also needs the **Edit** permission of **Settings → Integrations**, which grants `integration:update`. Extend custom roles that only have **Edit MCP allowlist**.
 :::
 
 The routes answer `204` on success, `404` for an unknown ID, and `400` when `allowlist` is missing, has keys other than `tools`, `resources`, and `prompts`, or a type is not a list of strings. `"allowlist": null` clears the allowlist, which for an integration or a non-admin user means nothing is allowed. There is no `GET` route. Read the `mcpAllowlist` field of the integration or user entity instead.
@@ -164,14 +156,14 @@ This pattern lets the app owner control which tools the integration may ever cal
 
 Since 6.7.17.0, both MCP endpoints check the `Origin` header of browser clients. The origin must match exactly, including scheme and port. Shopware accepts:
 
-- The origin of `APP_URL` and of every sales channel domain.
-- Requests from the shop's own origin.
+- The origin of `APP_URL` and of every sales channel domain, whichever of these hosts the request goes to. For example, a page on a sales channel domain may call `/api/_mcp` on the host of `APP_URL`.
+- The same origin as the request. The `Origin` header matches the scheme, host, and port the request was sent to, for example a page on `http://shop.example.com:8000` calling `http://shop.example.com:8000/api/_mcp`. This also covers a scheme or port that differs from `APP_URL`. The host itself still has to be the host of `APP_URL`, of a sales channel domain, or `localhost`, `127.0.0.1`, or `[::1]`. Otherwise, the request fails with HTTP 403 `Forbidden: Invalid Host header.`
 - A loopback origin, such as the MCP Inspector on `http://localhost:6274`, but only when the request itself goes to a loopback host such as `localhost`, `*.localhost`, or `127.0.0.1`.
 - The origins in `allowed_origins`.
 
 Clients that send no `Origin` header, such as CLI clients and desktop apps, are not affected. A rejected origin gets HTTP 403 `Forbidden: Invalid Origin header.` and is logged as a warning in the `mcp` channel.
 
-An entry in `allowed_origins` is an exact origin, an origin with `:*` for any port, or `*` for any origin:
+An entry in `allowed_origins` is an exact origin, such as `https://chat.example.com`, or an origin with `:*` for any port:
 
 ```yaml
 shopware:
@@ -182,6 +174,10 @@ shopware:
 ```
 
 The list can also come from an environment variable, for example `allowed_origins: '%env(csv:MCP_ALLOWED_ORIGINS)%'`.
+
+:::warning
+The entry `*` accepts every origin. It turns the origin check off for all browser origins, so every website open in a user's browser passes it on both MCP endpoints. Requests still need valid credentials. Only use `*` for local development.
+:::
 
 ## MCP bundle configuration
 
@@ -214,6 +210,8 @@ shopware:
 
 `legacy`, the default, serves the handshake revisions only. With `auto`, the client picks the revision, and clients on the handshake revisions are not affected. `bin/console debug:mcp` shows the protocol era of each endpoint.
 
+Switch to `auto` when your MCP clients support 2026-07-28. They then work without an MCP session, choose toolsets in the endpoint URL, and get list changes on `/api/_mcp` through `subscriptions/listen`. Stay on `legacy` while your clients only use the handshake revisions, since `auto` gives them nothing new, or when your PHP-FPM pool can't spare a worker for each listening client, see the warning below.
+
 The stateless revision has no MCP session:
 
 - Clients choose toolsets in the endpoint URL, for example `/api/_mcp?toolsets=order,media`. `shopware-toolsets-list` and `shopware-toolset-enable` are not listed in `tools/list`. Called directly, they answer with an error that points to `?toolsets=`. Each `shopware-tool-search` match names its toolset, and a found tool can be called by name without being advertised.
@@ -239,7 +237,7 @@ parameters:
 
 On 6.7.14.x, the page size is the MCP bundle's `pagination_limit` option instead. Configure it with `mcp.pagination_limit` in `config/packages/mcp.yaml`. The bundle removed that option in 0.13.
 
-Treat cursors as opaque values. Shopware applies the effective allowlist before pagination, so each page contains only capabilities the current principal may access, and a cursor is only meaningful for the principal that received it. An unknown, malformed, or out-of-range cursor is answered with the JSON-RPC error `-32602` and the message `Invalid value for pagination parameter "cursor"`.
+Treat cursors as opaque values. Shopware applies the effective allowlist before pagination, so each page contains only capabilities the current user or integration may access, and a cursor is only meaningful for the user or integration that received it. An unknown, malformed, or out-of-range cursor is answered with the JSON-RPC error `-32602` and the message `Invalid value for pagination parameter "cursor"`.
 
 In practice `tools/list` rarely paginates: it only contains the discovery tools plus the tools of the toolsets enabled for the current session or requested with [`?toolsets`](./getting-started.md#select-toolsets-when-connecting). A client that connects with `?toolsets=all` and ignores `nextCursor` sees only the first page. `resources/templates/list` is not allowlist-filtered.
 
@@ -253,7 +251,7 @@ Shopware defaults to a file-based session store per server, which writes to `%ke
 
 Enabled toolsets are stored separately, in the `mcp_toolset_session` database table, keyed on the `Mcp-Session-Id` header only, not per user and not per integration. Rows are deleted when the client ends the session with `DELETE /api/_mcp` or `DELETE /store-api/_mcp`. Sessions that are abandoned without a `DELETE` are cleaned up by the daily `mcp_toolset_session.cleanup` scheduled task, which checks the session stores of both servers. The scheduler must run in production.
 
-Since 6.7.17.0, a session on `/api/_mcp` belongs to the user or integration that sent `initialize`. For an integration that forwards `sw-app-user-id`, the session also belongs to that user. A request with the `Mcp-Session-Id` of another principal's session gets the same HTTP 404 `Session not found or has expired.` as an unknown session. The session stays valid when the client gets a new access token for the same user or integration. Sessions opened before the update have no owner and are answered with 404 once. MCP clients start a new session on 404. `/store-api/_mcp` sessions are not bound.
+Since 6.7.17.0, a session on `/api/_mcp` belongs to the user or integration that sent `initialize`. For an integration that forwards `sw-app-user-id`, the session also belongs to that user. A request with the `Mcp-Session-Id` of a session that belongs to another user or integration gets the same HTTP 404 `Session not found or has expired.` as an unknown session. The session stays valid when the client gets a new access token for the same user or integration. Sessions opened before the update have no owner and are answered with 404 once. MCP clients start a new session on 404. `/store-api/_mcp` sessions are not bound.
 
 The `session` options of each server select the store:
 
@@ -452,7 +450,7 @@ Shopware 6.7.17.0 changes the following:
 
 Shopware 6.7.16.0 changes these MCP defaults:
 
-- **Allowlists:** An unset allowlist of an integration or non-admin user grants nothing. Select capabilities before or right after the update, see [Per-principal allowlist](#per-principal-allowlist).
+- **Allowlists:** An unset allowlist of an integration or non-admin user grants nothing. Select capabilities before or right after the update, see [Allowlist per user or integration](#per-principal-allowlist).
 - **Rate limiting:** `mcp_admin_api` and `mcp_store_api` use `sliding_window`. Adjust overrides of these buckets, see [Rate limiting](#rate-limiting).
 - **Notifications:** The session registry services are removed. Remove overrides of `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache`, see [List change notifications on several servers](#list-change-notifications-on-several-servers).
 - **Discovery group:** Plugin and bundle tools in the `discovery` group are moved to `other`, see [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).

@@ -40,7 +40,9 @@ The following limiters are enabled by default. The values listed here reflect th
 
 In the table above, `Limits` uses the `limit / interval` notation, and `s` / `min` are seconds / minutes.
 
-Before Shopware 6.7.16.0, `mcp_admin_api` and `mcp_store_api` used `time_backoff` with a one-hour reset and additional limits of 1000 and 600 requests per 10 minutes. Before Shopware 6.7.17.0, `mcp_admin_api` was keyed per access token, so a new token started with a fresh limit. When you add a new default limiter to the core, add a row here with its introduction version so this table stays complete.
+Before Shopware 6.7.16.0, `mcp_admin_api` and `mcp_store_api` used `time_backoff` with a one-hour reset and additional limits of 1000 and 600 requests per 10 minutes. Before Shopware 6.7.17.0, `mcp_admin_api` was keyed per access token, so a new token started with a fresh limit.
+
+When you add a new default limiter to the core, add a row here with its introduction version so this table stays complete.
 
 ## Configuration
 

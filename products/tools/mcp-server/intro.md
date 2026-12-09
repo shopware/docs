@@ -10,12 +10,12 @@ meta:
 
 The Model Context Protocol (MCP) is an open standard that enables AI clients (Claude Desktop, Cursor, and Claude Code) to communicate with external systems via a structured, tool-based interface. Instead of copy-pasting data into a chat window, an AI agent can call a tool like `shopware-entity-search` directly and receive structured results that it can reason about.
 
-Shopware ships a native MCP server with the core platform. It exposes an endpoint at `/api/_mcp` that any MCP-compatible AI client can connect to using integration credentials, and a sales-channel-facing endpoint at `/store-api/_mcp` — see [Store API MCP](./store-api.md).
+Shopware ships a native MCP server with the core platform. It exposes an endpoint at `/api/_mcp` that any MCP-compatible AI client can connect to using integration credentials or, since 6.7.17.0, [OAuth login](./oauth.md), and a sales-channel-facing endpoint at `/store-api/_mcp` — see [Store API MCP](./store-api.md).
 
 :::info Experimental
 The MCP server is considered experimental until Shopware 6.8. APIs and tool names may change before the stable release.
 
-The MCP server was introduced in Shopware 6.7.11.0 behind the `MCP_SERVER` feature flag. Shopware 6.7.14.0 removes the flag and introduces progressive tool discovery. Shopware 6.7.15.0 moves to `symfony/mcp-bundle` 0.13 and adds connect-time toolset selection. Shopware 6.7.16.0 moves to `symfony/mcp-bundle` 0.14, changes an unset MCP allowlist from "everything allowed" to "nothing allowed", and adds `structuredContent` and `isError` to tool results. See [Configuration](./configuration.md) for what applies to which version.
+The MCP server was introduced in Shopware 6.7.11.0 behind the `MCP_SERVER` feature flag. Shopware 6.7.14.0 removes the flag and introduces progressive tool discovery. Shopware 6.7.15.0 moves to `symfony/mcp-bundle` 0.13 and adds connect-time toolset selection. Shopware 6.7.16.0 moves to `symfony/mcp-bundle` 0.14, changes an unset MCP allowlist from "everything allowed" to "nothing allowed", and adds `structuredContent` and `isError` to tool results. Shopware 6.7.17.0 moves to `symfony/mcp-bundle` 0.15 and adds OAuth login for MCP clients on `/api/_mcp`. See [Configuration](./configuration.md) for what applies to which version.
 :::
 
 ## What the MCP server provides
@@ -64,7 +64,7 @@ Capabilities are registered at container compile time from their service tags. C
 
 ## Spec coverage and known limitations
 
-Shopware's MCP server is built on `symfony/mcp-bundle` and takes the [MCP specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25) as its reference. Shopware 6.7.17.0 and later use `symfony/mcp-bundle ~0.15.0` with `mcp/sdk ^0.9.0`. Shopware 6.7.16.x uses `~0.14.1` with `mcp/sdk ^0.8.1`. Shopware 6.7.15.x uses `~0.13.0` with `mcp/sdk ^0.8.1`. Shopware 6.7.14.x uses `~0.11.0` with `mcp/sdk ^0.7.0`.
+Shopware's MCP server is built on `symfony/mcp-bundle` and takes the [MCP specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25) as its reference. Shopware 6.7.17.0 uses `symfony/mcp-bundle ~0.15.0` with `mcp/sdk ^0.9.0`. For earlier versions, see the upgrade sections in [Configuration](./configuration.md).
 
 By default, Shopware serves only the session-based handshake protocol era, up to revision 2025-11-25. The SDK negotiates the concrete revision from the client's `initialize` request within that era. Since 6.7.17.0, each endpoint can also serve the stateless 2026-07-28 revision with `shopware.mcp.protocol_era`. That revision issues no `Mcp-Session-Id`, so clients select toolsets in the URL, and `/api/_mcp` sends list changes through `subscriptions/listen`. See [Protocol revisions](./configuration.md#protocol-revisions). Before 6.7.17.0, Shopware disabled the stateless revision on both endpoints. The bundle may not cover every feature of the reference revision, and some areas of the spec are only partially implemented.
 
@@ -86,6 +86,7 @@ The following table lists the pages included in this section.
 | ----------------------------------------------- | ------------------------------------------------------------------------ |
 | [MCP Concepts](./mcp-concepts.md)               | What tools, resources, and prompts are and when to use each              |
 | [Getting Started](./getting-started.md)         | Connect your first AI client to a Shopware shop                          |
+| [OAuth login](./oauth.md)                       | Sign in MCP clients such as claude.ai and Claude Code with OAuth         |
 | [Tools Reference](./tools-reference.md)         | All built-in tools, resources, and prompts with parameters               |
 | [Store API MCP](./store-api.md)                 | The sales-channel endpoint: auth, tools, rate limits, advertisement      |
 | [Configuration](./configuration.md)             | Allowlist, discovery, session store, rate limiting, CLI                  |

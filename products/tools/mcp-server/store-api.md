@@ -80,21 +80,24 @@ Core ships one domain tool:
 
 Reads the current sales-channel context for the session. It has no parameters and belongs to the `store-api` toolset.
 
+Since Shopware 6.7.17.0, clients on protocol revision `2025-06-18` or later get the context as `structuredContent`, and the same object as plain JSON in the text block:
+
 ```json
 {
-  "success": true,
-  "data": {
-    "salesChannelId": "...",
-    "token": "...",
-    "languageId": "...",
-    "currencyId": "...",
-    "customerAuthenticated": false,
-    "customerId": null
-  }
+  "salesChannelId": "...",
+  "token": "...",
+  "languageId": "...",
+  "currencyId": "...",
+  "customerAuthenticated": false,
+  "customerId": null
 }
 ```
 
-The example shows the legacy envelope that clients on protocol revisions before `2025-06-18` get. Since Shopware 6.7.17.0, clients on `2025-06-18` or later get the `data` object as plain JSON in the text block and as `structuredContent`, see [Response format](./tools-reference.md#response-format). In 6.7.16.x, they got the envelope and the `data` object as `structuredContent`.
+See [Response format](./tools-reference.md#response-format).
+
+::: info Legacy envelope
+Clients on protocol revisions before `2025-06-18` get the object wrapped in the deprecated envelope, `{"success": true, "data": {...}}`, as the only text block. In 6.7.16.x, clients on `2025-06-18` or later got that envelope as text and the `data` object as `structuredContent`.
+:::
 
 If the request carries no resolvable sales-channel context, the tool returns `No Store API sales-channel context is available for this MCP request.`
 
