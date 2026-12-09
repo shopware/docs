@@ -12,7 +12,7 @@ The server runs locally over stdio and uses the same configuration and session a
 
 ## Prerequisites
 
-The MCP server needs a valid session. If you have authenticated session, log in with the CLI first:
+The MCP server needs a valid session. If you do not have an authenticated session, log in with the CLI first:
 
 ```sh
 sw-paas auth
