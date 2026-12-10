@@ -168,7 +168,7 @@ Based on the MCP specification
 Available through the `/api/_mcp` and `/store-api/_mcp` endpoints
 :::
 
-As the feature evolves, APIs, capabilities, and extension points may change based on community and partner feedback.
+As the feature evolves, APIs, capabilities, and extension points may change based on community and partner feedback. For what changed in each version and what to check after an update, see the [Upgrade notes](./upgrade-notes.md).
 
 ## Summary
 

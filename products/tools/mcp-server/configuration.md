@@ -3,7 +3,7 @@ nav:
   title: Configuration
   position: 30
 meta:
-  description: Shopware 6 MCP server configuration covers tool allowlists, ACL permissions, pagination, Redis session stores, rate limiting, and version-specific changes.
+  description: Shopware 6 MCP server configuration covers tool allowlists, ACL permissions, pagination, Redis session stores, and rate limiting.
 ---
 
 # Configuration
@@ -11,7 +11,7 @@ meta:
 :::info Version requirements
 This page describes Shopware 6.7.18.0. The MCP server is always enabled since Shopware 6.7.14.0 and stays experimental until Shopware 6.8.0. On Shopware 6.7.11.0 to Shopware 6.7.13.x, enable it with `MCP_SERVER=1` in your `.env` file. Those versions have no progressive tool discovery. Since Shopware 6.7.14.0, the flag has no effect.
 
-For changes between versions, see [Upgrading to Shopware 6.7.18.0](#upgrading-to-shopware-6-7-18-0), [Upgrading to Shopware 6.7.17.0](#upgrading-to-shopware-6-7-17-0), [Upgrading to Shopware 6.7.16.0](#upgrading-to-shopware-6-7-16-0), and [Upgrading to Shopware 6.7.15.0](#upgrading-to-shopware-6-7-15-0).
+For changes between versions, see the [Upgrade notes](./upgrade-notes.md).
 :::
 
 ## Shopware MCP configuration
@@ -471,85 +471,3 @@ shopware:
 ```
 
 Before Shopware 6.7.16.0, both used the `time_backoff` policy with additional 10-minute limits of 1000 and 600 requests, and reset after one hour. Once the first limit was reached, that policy accepted only one request per interval, so a busy client got HTTP 429 on almost every call. If you override these buckets, set `policy`, `limit`, and `interval`. The `reset` and `limits` keys only apply to `time_backoff`.
-
-## Upgrading to Shopware 6.7.18.0
-
-Shopware 6.7.18.0 changes the following:
-
-- **Protocol revisions:** `protocol_era.admin` and `protocol_era.store_api` default to `auto`. Clients that use the handshake keep working. A client that speaks both revisions now gets the stateless 2026-07-28 revision, which has no `shopware-toolsets-list` and `shopware-toolset-enable`. Add `?toolsets=` to the connection URL of clients that only call advertised tools, or set `legacy` to keep the previous behavior. On `/api/_mcp`, each listening stateless client holds one PHP worker for up to 25 seconds. See [Protocol revisions](#protocol-revisions).
-- **Tool list order:** `tools/list` returns the tools sorted by name. Look tools up by name, not by position. See [Capability list pagination](#capability-list-pagination).
-- **Privileges:** `/api/_mcp` enforces the privileges that tools declare with `#[McpToolRequires]` or `<required-privileges>` before the tool runs. A call without them fails with `missing_privilege`, and `details.privileges` lists what is missing. Check the roles of integrations and users, especially for app tools. See [ACL and permissions](#acl-and-permissions).
-- **Error codes:** An exception that a tool does not handle no longer ends as the JSON-RPC error `-32603`. The call returns a tool error with a code instead. Write failures get codes such as `validation_failed`, `required_field_missing`, or `reference_not_found`, with the field in `pointer` and the record in `recordIndex`. Unexpected exceptions get `internal_error`, and the cause is logged on the `mcp` log channel. Database messages are no longer sent to the client. Failed app tool calls return `app_error`. See [Error codes](./tools-reference.md#error-codes).
-- **Upsert payloads:** `shopware-entity-upsert` rejects fields that the entity does not have or that cannot be written, with `unknown_field` or `read_only_field`, in a dry run and in a real write alike. Before, the DAL dropped such fields and the tool reported success. The content of `customFields` is not checked. See [shopware-entity-upsert](./tools-reference.md#shopware-entity-upsert).
-- **Write results:** The `operation` of each result entry of `shopware-entity-upsert` and `shopware-entity-delete` is `insert`, `update`, or `delete` per record, never `upsert`, also in a dry run. Integrations that match `"operation": "upsert"` have to handle `insert` and `update`. `shopware-entity-upsert` has a new `mode` parameter: with `create` or `update`, the call fails and writes nothing when a record would be updated or created instead.
-- **Inherited values:** `shopware-entity-search`, `shopware-entity-read`, and `shopware-entity-aggregate` on `/api/_mcp` read with DAL inheritance. A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted, and aggregated with the value of its parent. There is no parameter to turn it off, and writes are unchanged.
-- **Dry runs:** A dry run of `shopware-entity-upsert`, `shopware-entity-delete`, or any tool built on `executeWithDryRunResult()` sends no webhooks, mails, or message bus messages, and dispatches no `EntityWrittenContainerEvent`. Plugins that listen to that event no longer see MCP dry-run writes. See [Dry-run behavior](./tools-reference.md#dry-run-behavior).
-- **Order states:** `shopware-order-state` is deprecated in favor of [`shopware-state-transition`](./tools-reference.md#shopware-state-transition) in the new `state` toolset. It is no longer returned by `shopware-tool-search`, can still be called by name, and will be removed in a future release. A failing transition no longer rolls back the earlier ones, and each transition reports its own `status`. Move clients and `?toolsets=order` URLs to `state`, and add `shopware-state-transition` to the allowlists.
-- **New tools:** [`shopware-entity-sync`](./tools-reference.md#shopware-entity-sync) in the `entity` toolset, `shopware-state-transition` in the `state` toolset, and [`shopware-mcp-feedback`](#feedback-tool). Integrations and non-admin users can only call them after they are added to their allowlist.
-- **Resources:** The resource templates `shopware://openapi/admin/entity/{entity}` on `/api/_mcp` and `shopware://openapi/store/entity/{entity}` on `/store-api/_mcp` serve the OpenAPI schema of one entity. Resource allowlist entries can be templates, and `resources/templates/list` and completion follow the allowlist. See [Allowlist per user or integration](#per-principal-allowlist).
-
-## Upgrading to Shopware 6.7.17.0
-
-Shopware 6.7.17.0 changes the following:
-
-- **Tool results:** The format follows the protocol revision the client negotiated, no longer the `v6.8.0.0` feature flag. Clients on 2025-06-18 and later get the plain data as the first text block instead of the `{"success": …}` envelope. Integrations that parse `success` out of `content[0].text` have to read `isError` and `structuredContent` instead, or negotiate an older revision. See [Response format](./tools-reference.md#response-format).
-- **Large results:** Every result in the `{"success": …}` envelope can be stored and linked, including app tools and plugin tools that build the string by hand. See [Large tool results](./tools-reference.md#large-tool-results).
-- **Sessions:** A session on `/api/_mcp` belongs to the user or integration that opened it. Sessions from before the update are answered with HTTP 404 once, and clients start a new one. See [Session store](#session-store).
-- **Rate limiting:** `mcp_admin_api` counts per user or integration, not per access token. Clients that requested a new token to get a fresh limit are throttled sooner. See [Rate limiting](#rate-limiting).
-- **Origins:** Browser clients on an origin that is not one of the shop's own are rejected with HTTP 403, unless the origin is in `allowed_origins`. See [Allowed origins](#allowed-origins).
-- **Store API:** A `DELETE` of an unknown session on `/store-api/_mcp` gets HTTP 404 instead of 200.
-- **Tool annotations:** Core tools send `readOnlyHint` and `destructiveHint`. Clients that honor them may run read tools without asking, and ask before destructive tools where they did not before. See [Tools Reference](./tools-reference.md#tool-annotations).
-- **Plugin tools:** Returning the `{"success": …}` string is deprecated. Return a `McpToolResult` instead, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
-- **App prompts and resources:** Shopware decodes the responses. A resource must answer with a JSON object, plain text is no longer accepted. See [Webhook protocol](../../../guides/plugins/apps/mcp-server.md#webhook-protocol).
-- **MCP bundle:** Shopware requires `symfony/mcp-bundle` 0.15 and `mcp/sdk` 0.9. A tool that declares an `outputSchema` has its `structuredContent` validated against it, and a result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array. A tool whose `inputSchema` has a `properties` member that is not an object, or a `required` member that is not a list, is rejected when it is registered. `#[CompletionProvider]` no longer takes `providerClass`; pass the class to `provider` instead.
-- **Protocol revisions:** Both endpoints can serve the stateless 2026-07-28 revision. It is off by default in this version. Shopware 6.7.18.0 switches it on, see [Upgrading to Shopware 6.7.18.0](#upgrading-to-shopware-6-7-18-0).
-
-## Upgrading to Shopware 6.7.16.0
-
-Shopware 6.7.16.0 changes these MCP defaults:
-
-- **Allowlists:** An unset allowlist of an integration or non-admin user grants nothing. Select capabilities before or right after the update, see [Allowlist per user or integration](#per-principal-allowlist).
-- **Rate limiting:** `mcp_admin_api` and `mcp_store_api` use `sliding_window`. Adjust overrides of these buckets, see [Rate limiting](#rate-limiting).
-- **Notifications:** The session registry services are removed. Remove overrides of `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache`, see [List change notifications on several servers](#list-change-notifications-on-several-servers).
-- **Discovery group:** Plugin and bundle tools in the `discovery` group are moved to `other`, see [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).
-- **Tool results:** Results carry `structuredContent` and `isError`. Stored results use signed links that expire after one hour and are removed after `tool_result_cache_ttl`, see [Response format](./tools-reference.md#response-format).
-- **MCP bundle:** Shopware requires `symfony/mcp-bundle` 0.14.1, still on `mcp/sdk` 0.8. A `%` in the metadata of a tagged tool, prompt, or resource is now kept as written. If you wrote `%%` as a workaround, remove it. App capabilities are not affected.
-
-## Upgrading to Shopware 6.7.15.0
-
-Shopware 6.7.15.0 updates `symfony/mcp-bundle` to 0.13 and `mcp/sdk` to 0.8. Plugins and apps that register tools, prompts, or resources through the `shopware.mcp.*` or `shopware.store_api_mcp.*` tags or through `Resources/mcp.xml` need no changes.
-
-Code that integrates with the MCP internals must be updated. These classes and services are marked `@experimental stableVersion:v6.8.0`.
-
-The bundle registers one set of services per server, so the flat service IDs were renamed:
-
-| Before                         | After                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `mcp.server`                   | `mcp.server.admin`                                                                        |
-| `mcp.server.builder`           | `mcp.server.admin.builder`                                                                |
-| `mcp.registry`                 | `mcp.server.admin.registry`                                                               |
-| `mcp.store_api.server`         | `mcp.server.store_api`                                                                    |
-| `mcp.store_api.server.builder` | `mcp.server.store_api.builder`                                                            |
-| `mcp.store_api.registry`       | `mcp.server.store_api.registry`                                                           |
-| `mcp.session.store`            | `mcp.server.admin.session.store` and `mcp.server.store_api.session.store` (shared before) |
-
-The `StoreApiMcpServerBuilderCompilerPass` was removed.
-
-Protocol request and notification handlers are scoped per server:
-
-| Target server | Request handler tag             | Notification handler tag             |
-| ------------- | ------------------------------- | ------------------------------------ |
-| Admin API     | `mcp.admin.request_handler`     | `mcp.admin.notification_handler`     |
-| Store API     | `mcp.store_api.request_handler` | `mcp.store_api.notification_handler` |
-
-A handler that only carries the bundle's global `mcp.request_handler` or `mcp.notification_handler` tag reaches neither server.
-
-Further changes:
-
-- The `discovery.scan_dirs` option was removed. Capabilities are registered from their service tag at compile time. Each server lists the namespace prefixes it exposes under `mcp.servers.<name>.registry`, and Shopware assigns plugin and third-party bundle capabilities automatically.
-- The bundle's `mcp.pagination_limit` option was removed. Use the `shopware.mcp.pagination_limit` parameter, see [Capability list pagination](#capability-list-pagination).
-- Each server has its own session store. A custom `mcp.session.store` service is no longer used, see [Session store](#session-store).
-- `debug:mcp` lists tools only. Use `debug:mcp --native` for prompts and resources.
-- Both endpoints keep serving the protocol revisions they served before, so the negotiated `protocolVersion` and the `Mcp-Session-Id` behavior are unchanged.
-
-For the reasoning behind these changes, see the ADR [MCP capability registration via the container](../../../resources/references/adr/2026-08-31-mcp-capability-registration-via-container.md).

@@ -128,7 +128,7 @@ Correct the named element and call the tool again.
 Since 6.7.18.0, the `shopware-entity-*` tools answer an unknown entity name with the entity the caller most likely meant, for example `Entity "manufacturer" not found. Did you mean "product_manufacturer"? Use the shopware://entities resource for available entity names.`, and the same name in `details.suggestion`.
 
 ::: info Before Shopware 6.7.17.0
-The format depended on the `v6.8.0.0` feature flag, not on the protocol revision. Every client got the legacy envelope as the first text block. Since 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the feature flag switched the text to the plain data. See [Upgrading to 6.7.17.0](./configuration.md#upgrading-to-shopware-6-7-17-0).
+The format depended on the `v6.8.0.0` feature flag, not on the protocol revision. Every client got the legacy envelope as the first text block. Since 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the feature flag switched the text to the plain data. See [Upgrading to 6.7.17.0](./upgrade-notes.md#upgrading-to-shopware-6-7-17-0).
 :::
 
 ## Discovery tools
@@ -245,7 +245,7 @@ The read works on any later request of that caller, with or without an MCP sessi
 The link stops working after one hour, but the stored row stays in the database until it is cleaned up. Stored results are deleted when the client ends its session with `DELETE`, and otherwise by the hourly `mcp_tool_result_cache.cleanup` scheduled task after `shopware.mcp.tool_result_cache_ttl` seconds, 24 hours by default. The setting only controls how long the data is kept, not how long the link works. See [Configuration](./configuration.md#shopware-mcp-configuration).
 
 ::: info Before Shopware 6.7.17.0
-Only results built with `McpToolResponse::success()` were stored, and app tool results were never stored. Before 6.7.16.0, links were bound to the MCP session and did not expire, results were only removed when the session ended, and the Store API endpoint could not read its links back. See [Upgrading to 6.7.16.0](./configuration.md#upgrading-to-shopware-6-7-16-0).
+Only results built with `McpToolResponse::success()` were stored, and app tool results were never stored. Before 6.7.16.0, links were bound to the MCP session and did not expire, results were only removed when the session ended, and the Store API endpoint could not read its links back. See [Upgrading to 6.7.16.0](./upgrade-notes.md#upgrading-to-shopware-6-7-16-0).
 :::
 
 ## Dry-run behavior
