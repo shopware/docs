@@ -47,11 +47,45 @@ Shopware 6.7.17.0 changes the following:
 Shopware 6.7.16.0 changes these MCP defaults:
 
 - **Allowlists:** An unset allowlist of an integration or non-admin user grants nothing. Select capabilities before or right after the update, see [Allowlist per user or integration](./configuration.md#per-principal-allowlist).
-- **Rate limiting:** `mcp_admin_api` and `mcp_store_api` use `sliding_window`. Adjust overrides of these buckets, see [Rate limiting](./configuration.md#rate-limiting).
-- **Notifications:** The session registry services are removed. Remove overrides of `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache`, see [List change notifications on several servers](./configuration.md#list-change-notifications-on-several-servers).
+- **Rate limiting:** `mcp_admin_api` and `mcp_store_api` use `sliding_window`. Before, both used the `time_backoff` policy with additional 10-minute limits of 1000 and 600 requests, and reset after one hour. Once the first limit was reached, that policy accepted only one request per interval, so a busy client got HTTP 429 on almost every call. If you override these buckets, set `policy`, `limit`, and `interval`. The `reset` and `limits` keys only apply to `time_backoff`. See [Rate limiting](./configuration.md#rate-limiting).
+- **Notifications:** The session registry services are removed. Before, Shopware kept a registry of active sessions in `cache.system`, which is local to each server, so only sessions on the server that processed the app change were notified, unless `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache` pointed at a shared pool and a shared [lock store](../../../guides/hosting/performance/lock-store.md) was configured. MCP notifications no longer need a shared lock. Remove overrides of `shopware.mcp.session_registry_cache` and `mcp.store_api.session_registry_cache`, see [List change notifications on several servers](./configuration.md#list-change-notifications-on-several-servers).
 - **Discovery group:** Plugin and bundle tools in the `discovery` group are moved to `other`, see [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).
 - **Tool results:** Results carry `structuredContent` and `isError`. Stored results use signed links that expire after one hour and are removed after `tool_result_cache_ttl`, see [Response format](./tools-reference.md#response-format).
 - **MCP bundle:** Shopware requires `symfony/mcp-bundle` 0.14.1, still on `mcp/sdk` 0.8. A `%` in the metadata of a tagged tool, prompt, or resource is now kept as written. If you wrote `%%` as a workaround, remove it. App capabilities are not affected.
+
+Before Shopware 6.7.16.0, an unset value allowed everything:
+
+| Stored value                                          | Shopware 6.7.16.0 and later   | Before Shopware 6.7.16.0         |
+| ----------------------------------------------------- | ----------------------------- | -------------------------------- |
+| Column unset (`NULL`)                                 | Nothing allowed               | Everything allowed               |
+| Type key missing or `null`, such as `"prompts": null` | Nothing allowed for that type | Everything allowed for that type |
+| Array of names                                        | Only those names              | Only those names                 |
+| `[]`                                                  | Nothing allowed               | Nothing allowed                  |
+
+With `sw-app-user-id`, an unset integration or user allowlist, or an unknown or inactive user, also made the intersection empty since 6.7.16.0; before, the other side applied alone.
+
+:::warning MCP access after the update to Shopware 6.7.16.0
+Existing integrations and non-admin users without an allowlist lose MCP access after the update. They still authenticate, but `tools/list` returns only the discovery tools, and calling a domain tool fails with `Tool "<name>" is not enabled in your MCP allowlist.` Before updating, write down which capabilities each integration uses. `bin/console debug:mcp` lists the exact tool names, and `bin/console debug:mcp --native` also lists prompt names and resource URIs. Afterwards, select them under **Settings → Integrations → Edit MCP Allowlist** or on the user detail page, or send them to the API:
+
+```text
+POST /api/_action/integration/{integrationId}/mcp-allowlist
+POST /api/_action/user/{userId}/mcp-allowlist
+```
+
+```json
+{
+    "allowlist": {
+        "tools": ["shopware-entity-search", "shopware-entity-schema"],
+        "resources": ["shopware://entities"],
+        "prompts": []
+    }
+}
+```
+
+An allowlist stored as `{"tools": [...], "resources": null, "prompts": null}` keeps its tools and loses all resources and prompts. If you used the per-type **All** switch before, open the allowlist, switch **All** on again for each affected type, and save. Saving without a change writes the `null` values back. The switch now stores the explicit list of capabilities.
+
+Both routes now also require the matching entity privilege, `user:update` or `integration:update`, and answer `403` without it. In the role settings, the **Edit** permission of **Settings → Users & permissions** grants both privileges for users. For integrations, the **Edit MCP allowlist** permission under **Additional permissions → Integrations** is not enough on its own. The role also needs the **Edit** permission of **Settings → Integrations**, which grants `integration:update`. Extend custom roles that only have **Edit MCP allowlist**.
+:::
 
 ## Upgrading to Shopware 6.7.15.0
 
@@ -86,8 +120,15 @@ Further changes:
 
 - The `discovery.scan_dirs` option was removed. Capabilities are registered from their service tag at compile time. Each server lists the namespace prefixes it exposes under `mcp.servers.<name>.registry`, and Shopware assigns plugin and third-party bundle capabilities automatically.
 - The bundle's `mcp.pagination_limit` option was removed. Use the `shopware.mcp.pagination_limit` parameter, see [Capability list pagination](./configuration.md#capability-list-pagination).
-- Each server has its own session store. A custom `mcp.session.store` service is no longer used, see [Session store](./configuration.md#session-store).
-- `debug:mcp` lists tools only. Use `debug:mcp --native` for prompts and resources.
+- Each server has its own session store in `%kernel.cache_dir%/mcp-sessions/<server>`. Before, both endpoints wrote to `%kernel.cache_dir%/mcp-sessions/`. Sessions that existed before the update are not carried over, so every MCP client initializes once more. A custom `mcp.session.store` service is no longer used, see [Session store](./configuration.md#session-store).
+- `debug:mcp` lists tools only. Use `debug:mcp --native` for prompts and resources. The `--prompts` and `--resources` options were removed.
+- The configuration declares both endpoints as two servers under the bundle's `servers` key. Before, Shopware registered the Store API server with its own services outside the bundle configuration.
 - Both endpoints keep serving the protocol revisions they served before, so the negotiated `protocolVersion` and the `Mcp-Session-Id` behavior are unchanged.
 
 For the reasoning behind these changes, see the ADR [MCP capability registration via the container](../../../resources/references/adr/2026-08-31-mcp-capability-registration-via-container.md).
+
+## Shopware 6.7.11.0 to 6.7.14.x
+
+- **Shopware 6.7.11.0 to 6.7.13.x:** The MCP server is behind a feature flag. Enable it with `MCP_SERVER=1` in your `.env` file. These versions have no progressive tool discovery. Since Shopware 6.7.14.0, the server is always enabled and the flag has no effect.
+- **Shopware 6.7.14.x:** The page size of capability lists is the MCP bundle's `pagination_limit` option. Configure it with `mcp.pagination_limit` in `config/packages/mcp.yaml`. The bundle removed that option in 0.13.
+- **Shopware 6.7.14.x:** The bundle has no per-server session options. To use a shared session store, override the `mcp.session.store` service with a `Mcp\Server\Session\Psr16SessionStore` that receives `@mcp.session.cache_psr16` and a TTL. Remove that override when you update to Shopware 6.7.15.0.
