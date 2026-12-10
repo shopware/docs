@@ -55,7 +55,7 @@ Global CLI options, such as `--environment` or `--token`, can be added to the co
 
 ### Read-only mode
 
-By default, only read-only tools are exposed. The assistant can inspect resources, read build logs, or check deployment statuses, but cannot change anything.
+By default, only read-only tools are exposed. The assistant can inspect resources, read build logs, or check deployment statuses but cannot change anything.
 
 To also expose the tools that create, update, or delete resources, disable read-only mode, **use this very carefully**:
 
@@ -64,7 +64,7 @@ claude mcp add --scope user shopware-paas -- sw-paas mcp-server --read-only=fals
 ```
 
 ::: warning
-With `--read-only=false`, the assistant can trigger builds and deployments, run shell commands inside your applications, restore snapshots, and delete resources such as applications, projects, or secrets. Review each tool call before approving it, especially those marked as destructive. 
+With `--read-only=false`, the assistant can trigger builds and deployments, run shell commands inside your applications, restore snapshots, and delete resources such as applications, projects, or secrets. Review each tool call before approving it, especially those marked as destructive.
 :::
 
 ### Secrets
@@ -80,7 +80,7 @@ Tools whose response contains secret values or credentials are hidden unless `--
 | `create_token`           | The secret value of the new access token      |
 | `create_service_account` | The secret token value of the service account |
 
-**We recommend to not pass any secrets to your agent**
+**We recommend not passing any secrets to your agent**
 
 ::: info
 `create_secret_bulk`, `create_token`, and `create_service_account` also modify state, so they additionally require `--read-only=false`.
