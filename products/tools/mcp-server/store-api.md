@@ -50,7 +50,7 @@ Keep both in mind when you register your own Store API tools: the sales channel 
 
 ## Progressive discovery
 
-The Store API server uses the same progressive discovery flow as the Admin API server. A fresh session advertises only the discovery tools; every other tool is deferred until its toolset is enabled.
+The Store API server uses the same progressive discovery flow as the Admin API server. A fresh connection advertises only the discovery tools; every other tool is deferred until its toolset is enabled or named in `?toolsets=`.
 
 :::warning Behavior change
 Since Shopware 6.7.14.0, a bare `tools/list` on `/store-api/_mcp` no longer returns the full catalogue. Even `shopware-store-api-context` is deferred behind the `store-api` toolset. Clients that expected the complete list must either follow the discovery flow or enable the toolset explicitly.
@@ -62,9 +62,9 @@ The Store API server keeps its sessions in its own session store, separate from 
 
 The server advertises `instructions` during `initialize` that state the same thing:
 
-> This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline.
+> This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline. Read the resource template shopware://openapi/store/entity/{entity} for the Store API schema of an entity: the fields the Store API exposes with their types and allowed values.
 
-On the stateless 2026-07-28 revision, the instructions tell the client to call a matched tool by name, or to reconnect with its toolset in `?toolsets=`.
+On the stateless 2026-07-28 revision, the instructions tell the client to call a matched tool by name, or to reconnect with its toolset in `?toolsets=`, for example `?toolsets=store-api`. The last sentence, about the resource template, is part of the instructions since Shopware 6.7.18.0.
 
 ## Tools
 
@@ -101,7 +101,28 @@ Clients on protocol revisions before `2025-06-18` get the object wrapped in the 
 
 If the request carries no resolvable sales-channel context, the tool returns `No Store API sales-channel context is available for this MCP request.`
 
-Core registers no prompts for the Store API scope. Starting with Shopware 6.7.16.0, it registers the `shopware://tool-result/{id}` resource template, which serves tool results larger than 100 KB. Send the same `sw-context-token` on `resources/read` as on the tool call. A call without `sw-context-token` gets its result inline. See [Large tool results](./tools-reference.md#large-tool-results).
+Core registers no prompts for the Store API scope. It registers these resource templates:
+
+- `shopware://tool-result/{id}`, since Shopware 6.7.16.0, serves tool results larger than 100 KB. Send the same `sw-context-token` on `resources/read` as on the tool call. A call without `sw-context-token` gets its result inline. See [Large tool results](./tools-reference.md#large-tool-results).
+- `shopware://openapi/store/entity/{entity}`, since Shopware 6.7.18.0, serves the Store API OpenAPI schema of one entity, for example `shopware://openapi/store/entity/product`. It contains only the fields the Store API exposes, with their types, descriptions, and allowed values. Its name is `openapi-store-entity`.
+
+### OpenAPI schema of an entity
+
+`resources/read` on `shopware://openapi/store/entity/{entity}` returns a JSON text of this shape:
+
+```json
+{
+  "entity": "product",
+  "api": "store-api",
+  "schemas": {
+    "Product": {}
+  }
+}
+```
+
+`schemas` holds the OpenAPI component schemas of the entity, keyed by schema name. The template is not listed per entity in `resources/list`. Clients get the entity names through `completion/complete` on the `{entity}` argument, which filters by the typed prefix. Translation entities, entities whose name starts with `version`, and entities without a field the Store API exposes are not available. Reading one of them, or an unknown entity, fails with `No OpenAPI schema for entity "<entity>". It does not exist, the API does not expose it, or the caller may not read it.`
+
+The Admin API endpoint has the counterpart `shopware://openapi/admin/entity/{entity}`, see [Resources](./tools-reference.md#resources).
 
 ## Sessions and rate limiting
 
@@ -109,7 +130,7 @@ MCP sessions live in the Store API server's own session store. Enabled toolsets 
 
 Sessions on this endpoint are not bound to a caller, unlike sessions on `/api/_mcp`.
 
-If the endpoint serves the stateless 2026-07-28 revision, clients select toolsets with `?toolsets=`, and the endpoint announces no list changes. It answers `subscriptions/listen` with the JSON-RPC error `-32601`. See [Protocol revisions](./configuration.md#protocol-revisions).
+Since Shopware 6.7.18.0, the endpoint serves the stateless 2026-07-28 revision by default, next to the handshake revisions. Set `shopware.mcp.protocol_era.store_api` to `legacy` to serve only the handshake revisions. On the stateless revision, clients select toolsets with `?toolsets=`, and the endpoint announces no list changes. It answers `subscriptions/listen` with the JSON-RPC error `-32601`. See [Protocol revisions](./configuration.md#protocol-revisions).
 
 Rate limiting uses its own bucket, `mcp_store_api`: 120 requests per minute in a sliding window, keyed on the sales channel and context token, plus an additional per-client-IP limit with the same value. Before 6.7.16.0, the bucket used `time_backoff` with an additional limit of 600 requests per 10 minutes. The limits are deliberately tighter than the Admin API's, because a context token is cheap to rotate. See [Rate limiting](./configuration.md#rate-limiting).
 
@@ -140,11 +161,12 @@ The endpoint itself has no toggle: it is reachable for every sales channel with 
 
 Registering a Store API capability works like the Admin API equivalent, but with its own service tags:
 
-| Tag                               | Registers                       |
-| --------------------------------- | ------------------------------- |
-| `shopware.store_api_mcp.tool`     | A tool on `/store-api/_mcp`     |
-| `shopware.store_api_mcp.prompt`   | A prompt on `/store-api/_mcp`   |
-| `shopware.store_api_mcp.resource` | A resource on `/store-api/_mcp` |
+| Tag                                        | Registers                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `shopware.store_api_mcp.tool`              | A tool on `/store-api/_mcp`                                       |
+| `shopware.store_api_mcp.prompt`            | A prompt on `/store-api/_mcp`                                     |
+| `shopware.store_api_mcp.resource`          | A resource on `/store-api/_mcp`                                   |
+| `shopware.store_api_mcp.resource_template` | A resource template on `/store-api/_mcp`, since Shopware 6.7.18.0 |
 
 Notes for extension developers:
 

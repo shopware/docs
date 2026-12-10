@@ -95,7 +95,7 @@ Claude Code uses `"type": "http"` — the MCP spec calls the transport `"streama
     "mcpServers": {
         "shopware": {
             "type": "http",
-            "url": "http://localhost:8000/api/_mcp",
+            "url": "http://localhost:8000/api/_mcp?toolsets=entity",
             "headers": {
                 "sw-access-key": "SWIA...",
                 "sw-secret-access-key": "..."
@@ -108,10 +108,12 @@ Claude Code uses `"type": "http"` — the MCP spec calls the transport `"streama
 Or register via CLI:
 
 ```bash
-claude mcp add --transport http shopware http://localhost:8000/api/_mcp \
+claude mcp add --transport http shopware 'http://localhost:8000/api/_mcp?toolsets=entity' \
   --header "sw-access-key: SWIA..." \
   --header "sw-secret-access-key: ..."
 ```
+
+Since Shopware 6.7.18.0, the endpoint also serves the stateless 2026-07-28 revision, and a client that speaks it uses it. That revision has no `shopware-toolset-enable`, so a client that only calls tools advertised in `tools/list` cannot reach a tool that `shopware-tool-search` finds unless its toolset is in the URL. Replace `entity` with the toolsets you need, see [Select toolsets when connecting](#select-toolsets-when-connecting) and the [list of toolsets](./tools-reference.md#toolsets). To keep the session-based discovery flow instead, set the endpoint to `legacy`, see [Protocol revisions](./configuration.md#protocol-revisions).
 
 :::warning Keep credentials out of version control
 Never commit `.mcp.json`, `.cursor/mcp.json`, or other files containing integration credentials. These files are already listed in the Shopware project template's `.gitignore`.
@@ -153,22 +155,32 @@ This lists every registered tool of both MCP servers. Use `bin/console debug:mcp
 
 ## Discover tools on demand
 
-Shopware keeps the initial tool surface small, regardless of how many tools an integration is allowed to call. A fresh session advertises these discovery tools:
+Shopware keeps the initial tool surface small, regardless of how many tools an integration is allowed to call. A fresh connection advertises these discovery tools:
 
 - `shopware-tool-search`: Find relevant allowed tools from a free-text query.
-- `shopware-toolsets-list`: List the toolsets of allowed tools that can be enabled.
-- `shopware-toolset-enable`: Enable one toolset for the current MCP session.
+- `shopware-toolsets-list`: List the toolsets of allowed tools that can be enabled. Not on the stateless 2026-07-28 revision.
+- `shopware-toolset-enable`: Enable one toolset for the current MCP session. Not on the stateless 2026-07-28 revision.
 
-The discovery tools only return capabilities from the allowlist you selected in [Step 2](#step-2-select-capabilities-for-the-integration).
+The discovery tools only return capabilities from the allowlist you selected in [Step 2](#step-2-select-capabilities-for-the-integration). Since Shopware 6.7.18.0, `/api/_mcp` also lists [`shopware-mcp-feedback`](./tools-reference.md#shopware-mcp-feedback) when the allowlist contains it. An agent calls it to report a problem with the MCP server.
 
-When no advertised tool matches the task:
+Both endpoints serve the session-based handshake revisions and, by default since Shopware 6.7.18.0, the stateless 2026-07-28 revision. The client picks one, and the discovery flow depends on it. See [Protocol revisions](./configuration.md#protocol-revisions).
+
+On the handshake revisions, when no advertised tool matches the task:
 
 1. Call `shopware-tool-search` with a description of the required capability.
 2. If the client cannot call a returned tool definition directly, call `shopware-toolsets-list` to find its toolset.
 3. Enable the toolset with `shopware-toolset-enable`.
 4. Refresh `tools/list`. Clients that support `notifications/tools/list_changed` do this automatically; other clients must refresh manually.
 
-Enabled toolsets remain active only for the current MCP session and are tracked by the `Mcp-Session-Id` header. The same discovery flow applies to the Admin API endpoint (`/api/_mcp`) and the [Store API endpoint](./store-api.md) (`/store-api/_mcp`).
+Enabled toolsets remain active only for the current MCP session and are tracked by the `Mcp-Session-Id` header.
+
+On the stateless 2026-07-28 revision, there is no session to enable a toolset in:
+
+1. Call `shopware-tool-search` with a description of the required capability. Each match names its toolset.
+2. Call the matched tool by name. A tool that is not advertised can still be called.
+3. If the client only calls advertised tools, reconnect with the toolset of the match in the URL, for example `?toolsets=state`. See [Select toolsets when connecting](#select-toolsets-when-connecting).
+
+The same discovery flow applies to the Admin API endpoint (`/api/_mcp`) and the [Store API endpoint](./store-api.md) (`/store-api/_mcp`).
 
 The toolset names shipped by core are listed in the [Tools Reference](./tools-reference.md#toolsets).
 
@@ -179,7 +191,7 @@ Some clients read `tools/list` only once per connection and ignore `notification
 Since Shopware 6.7.15.0, you can name toolsets in the URL the client connects to. Their tools are then part of the first `tools/list`:
 
 ```text
-https://your-shop.example.com/api/_mcp?toolsets=order,media
+https://your-shop.example.com/api/_mcp?toolsets=state,media
 https://your-shop.example.com/api/_mcp?toolsets=all
 ```
 
@@ -193,7 +205,7 @@ The Store API endpoint accepts the same parameter, for example `/store-api/_mcp?
 
 Prefer a short list of focused toolsets over `all`. Every advertised tool uses space in the agent's context window, and `tools/list` is paginated with 50 entries per page. A client that ignores `nextCursor` sees only the first page.
 
-Since 6.7.17.0, the endpoints can also serve a newer, stateless protocol revision. It is off by default, see [Protocol revisions](./configuration.md#protocol-revisions).
+Since 6.7.17.0, the endpoints can also serve the stateless 2026-07-28 protocol revision, and since 6.7.18.0 they do so by default. On that revision, `?toolsets=` is the only way to add toolsets to `tools/list`, see [Protocol revisions](./configuration.md#protocol-revisions).
 
 ## Authentication methods
 

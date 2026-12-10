@@ -31,7 +31,7 @@ sequenceDiagram
 - The capability involves writes, state changes, or dynamic queries
 - You want the tool description to guide agent behavior (for example, "use this before building search criteria")
 
-**Shopware examples:** `shopware-entity-search`, `shopware-entity-upsert`, `shopware-order-state`
+**Shopware examples:** `shopware-entity-search`, `shopware-entity-upsert`, `shopware-state-transition`
 
 ## Resources
 
@@ -94,8 +94,10 @@ A well-designed MCP server uses all three:
 For example, to ship an order, the agent would:
 
 1. Read `shopware://state-machines` to confirm `ship` is a valid delivery action
-2. Call `shopware-order-state` with `deliveryAction: "ship"` and `dryRun: true` to preview
+2. Call `shopware-state-transition` with a transition `{"entity": "order_delivery", "id": "<delivery-uuid>", "action": "ship"}` and `dryRun: true` to preview
 3. Call again with `dryRun: false` to execute
+
+Since 6.7.18.0, `shopware-state-transition` replaces the deprecated `shopware-order-state` for this task.
 
 The resource saved one tool that did the work; the prompt explained the pattern.
 
