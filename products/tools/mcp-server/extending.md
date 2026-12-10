@@ -75,16 +75,18 @@ PHP class with `#[McpTool]` on the class, tagged `shopware.mcp.tool` in `service
 #[McpToolRequires('order:read')]
 class OrdersTool extends McpToolResponse
 {
-    public function __invoke(int $limit = 10): string
+    public function __invoke(int $limit = 10): McpToolResult
     {
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilege($context, 'order:read')) {
+        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
             return $error;
         }
-        // ... query and return $this->success([...])
+        // ... query and return $this->successResult([...])
     }
 }
 ```
+
+Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
 
 `#[McpToolGroup]` is optional and accepts exactly one group. Without it,
 Shopware uses the longest hyphen-separated name prefix that the tool shares with
@@ -125,7 +127,7 @@ Prompts give the AI context and instructions before tool calls start. Return an 
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`. Webhook body uses `prompt` instead of `tool`. Return an array of message objects:
+Declare in `Resources/mcp.xml`. The webhook body has the same shape as for tools: `tool` holds the prompt name and `arguments` is empty. Return an array of message objects:
 
 ```xml
 <mcp-prompts>
@@ -181,7 +183,7 @@ Resources expose read-only reference data via a URI without consuming the tool's
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). Webhook body uses `resource` instead of `tool`:
+Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). The webhook body has the same shape as for tools: `tool` holds the resource name and `arguments` holds the `uri`:
 
 ```xml
 <mcp-resources>
@@ -194,8 +196,10 @@ Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (w
 ```
 
 ```json
-{"uri": "my-erp://status", "mimeType": "application/json", "text": "{\"connected\": true}"}
+{"mimeType": "application/json", "text": "{\"connected\": true}"}
 ```
+
+Since 6.7.17.0, the response must be a JSON object with a `text` string or a base64-encoded `blob` string. Plain text is no longer accepted. Shopware uses the `uri` from `mcp.xml` and ignores a `uri` in the response.
 
 → [Full app guide](../../../guides/plugins/apps/mcp-server.md#webhook-protocol)
 
@@ -239,7 +243,7 @@ Identical to the plugin pattern. Register with `shopware.mcp.resource` and load 
 | ------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------- | -------------- |
 | **Tool**           | `<mcp-tool>` in `mcp.xml` + webhook handler                             | Attributes + `shopware.mcp.tool` service tag         | Same as plugin |
 | **Prompt**         | `<mcp-prompt>` in `mcp.xml` + webhook returns message array             | `#[McpPrompt]` class + `shopware.mcp.prompt` tag     | Same as plugin |
-| **Resource**       | `<mcp-resource>` in `mcp.xml` + webhook returns `{uri, mimeType, text}` | `#[McpResource]` class + `shopware.mcp.resource` tag | Same as plugin |
+| **Resource**       | `<mcp-resource>` in `mcp.xml` + webhook returns `{mimeType, text}`      | `#[McpResource]` class + `shopware.mcp.resource` tag | Same as plugin |
 | **Context access** | Via `source.shopId` in webhook body                                     | `McpContextProvider::getContext()`                   | Same as plugin |
 | **DAL access**     | No (remote process)                                                     | Full                                                 | Full           |
 | **Lifecycle**      | App install/update                                                      | Plugin install/activate                              | Always active  |

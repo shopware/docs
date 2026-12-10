@@ -7,6 +7,10 @@ nav:
 
 # E2E Commands
 
+:::warning
+These commands belong to the deprecated Cypress test setup, which is no longer maintained. We recommend using [Playwright](../../../guides/development/testing/e2e-playwright/index.md) for new projects.
+:::
+
 | Command                                                                      | Description                                                      |
 | :--------------------------------------------------------------------------- | :--------------------------------------------------------------- |
 | `bin/console e2e:restore-db`                                                 | Sets Shopware back to state of the backup                        |

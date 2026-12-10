@@ -7,6 +7,10 @@ nav:
 
 # Custom E2E Commands
 
+:::warning
+These commands belong to the deprecated Cypress test setup, which is no longer maintained. We recommend using [Playwright](../../../guides/development/testing/e2e-playwright/index.md) for new projects.
+:::
+
 ## General commands
 
 | Command                   | Parameter                                              | Description                                                                                 |

@@ -125,6 +125,8 @@ Use the linked feature documentation and upgrade guidance for the changes releva
   See [breadcrumb Twig function replacements](https://github.com/shopware/shopware/blob/trunk/UPGRADE-6.8.md#removed-sw_breadcrumb_full-and-sw_breadcrumb_full_by_id-twig-functions) and [breadcrumb template variables](https://github.com/shopware/shopware/blob/trunk/UPGRADE-6.8.md#changed-variables-in-storefrontstorefrontlayoutbreadcrumbhtmltwig).
 - **`METEOR_TEXT_EDITOR`:** Enables the Meteor text editor in the Administration.
   See [migration from `sw-text-editor` to `mt-text-editor`](https://github.com/shopware/shopware/blob/trunk/UPGRADE-6.8.md#sw-text-editor-is-replaced-by-mt-text-editor).
+- **`ADMIN_VITE_8`:** Builds the Administration and the Administration code of extensions with Vite 8.
+  See [Vite 8 requirements and extension migration guidance](https://github.com/shopware/shopware/blob/trunk/UPGRADE-6.8.md#administration-build-updated-to-vite-8).
 
 ### Business processes and documents
 

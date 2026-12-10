@@ -64,6 +64,8 @@ AlwaysValidRule
 Analytics
 AndRule
 Anonymizing
+Anthropic
+Anthropic's
 ApiAware
 ApiContext
 ApiController

@@ -23,9 +23,9 @@ All you need for this guide is a running Shopware 6 instance and full access to 
 
 ## Override default SCSS variables
 
-Bootstrap 4 is using the `!default` flag for it's own default variables. Variable overrides have to be declared beforehand.
+Bootstrap uses the `!default` flag for its own default variables. Variable overrides have to be declared beforehand.
 
-More information can be found [here](https://getbootstrap.com/docs/4.0/getting-started/theming/#variable-defaults).
+More information can be found [here](https://getbootstrap.com/docs/5.3/customize/sass/#variable-defaults).
 
 To be able to override Bootstrap variables there is an additional SCSS entry point defined in your `theme.json` which is declared before `@Storefront`.
 
@@ -66,7 +66,7 @@ Override variable defaults
 This file is used to override default SCSS variables from the Shopware Storefront or Bootstrap.
 
 Because of the !default flags, theme variable overrides have to be declared beforehand.
-https://getbootstrap.com/docs/4.0/getting-started/theming/#variable-defaults
+https://getbootstrap.com/docs/5.3/customize/sass/#variable-defaults
 */
 
 $border-radius: 0;
