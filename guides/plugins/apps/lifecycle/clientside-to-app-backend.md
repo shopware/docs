@@ -16,6 +16,8 @@ This mechanism ensures a secure exchange of data between the client and the app 
 The JWT can be only generated when in the browser the user is logged-in.
 :::
 
+For requests from an app module in the Administration to the app backend, see [Administration ACL Token for App Backends](../administration/administration-acl-token.md).
+
 ## The Flow
 
 ```mermaid
