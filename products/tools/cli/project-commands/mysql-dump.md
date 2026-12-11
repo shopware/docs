@@ -89,6 +89,8 @@ These rewrites apply to every dump, including dumps with `--skip-customer-data`;
 
 `shopware-cli project dump --anonymize` rewrites personal data in Shopware core tables. An extension can add its own tables and system config secrets in `.config/shopware-extension.yml`. A project dump with `--anonymize` merges those rules from every installed extension. A column already set under `dump.rewrite` in the project config, or by the built-in rules, is left unchanged. If an extension config cannot be read, or an extension listed in `composer.lock` cannot be loaded from `vendor`, the dump stops with an error instead of skipping that extension.
 
+The extension rules come from the environment that is dumped. With `-e` set to an SSH environment, Shopware CLI reads the extension configs on that host through PHP. Extensions that are missing from your local checkout are still anonymized, and rules from extensions that only exist locally are not applied. Local and Docker environments use the extensions in the local project. The `dump` rules always come from the local `.config/shopware-project.yml`, so keep your checkout up to date before dumping a remote environment.
+
 ```yaml
 anonymize:
   tables:
