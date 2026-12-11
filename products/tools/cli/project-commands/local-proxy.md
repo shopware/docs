@@ -85,7 +85,7 @@ shopware-cli project create --local-domain --no-interaction my-shop
 
 ### Existing project
 
-Opt an existing port-based project in, and revert it when you are done:
+Opt for an existing port-based project in and revert it when you are done:
 
 ```bash
 # Start the shop under the proxy
