@@ -47,6 +47,8 @@ The hourly `mcp_tool_result_cache.cleanup` scheduled task removes stored tool re
 
 The servers, their instructions, and their session stores are configured on the `symfony/mcp-bundle` extension, not under `shopware.mcp`. The list page size is the `shopware.mcp.pagination_limit` container parameter, see [Capability list pagination](#capability-list-pagination).
 
+Whether `/store-api/_mcp` is reachable is not a `shopware.mcp` key. It is the system config value `core.mcp.storeApiEnabled` of each sales channel, see [Store API endpoint](#store-api-endpoint).
+
 ### Global tool allowlist
 
 `allowed_tools` is an installation-wide safety switch. It restricts which tools are available across **all** integrations at compile time:
@@ -203,6 +205,17 @@ shopware:
 ```
 
 The tool is then in no list, search result, or toolset.
+
+### Store API endpoint {#store-api-endpoint}
+
+Since Shopware 6.7.18.0, `/store-api/_mcp` is off by default. Switch it on per sales channel with the system config value `core.mcp.storeApiEnabled`, or with the switch "AI agent access (MCP)" in the "Status" card of a Storefront or Headless sales channel. A sales channel without its own value uses the value for all sales channels.
+
+```bash
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled false
+```
+
+A sales channel that has the endpoint switched off answers with HTTP 404 and the error code `MCP__STORE_API_DISABLED` in `error.data.errorCode`, and it is not listed in `/.well-known/ai-catalog.json`. The `mcp_store_api` rate limit does not apply to it. See [Switching the endpoint on](./store-api.md#enable-the-endpoint).
 
 ## MCP bundle configuration
 

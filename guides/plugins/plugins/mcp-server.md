@@ -18,7 +18,7 @@ Use a plugin when:
 For remote/webhook-based capabilities, see [Extending via App](../apps/mcp-server.md). For a side-by-side comparison of all three extension types, see [Extending the MCP Server](../../../products/tools/mcp-server/extending.md).
 
 :::info Version requirements
-This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See [Configuration](../../../products/tools/mcp-server/configuration.md) for details.
+This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See the [Upgrade notes](../../../products/tools/mcp-server/upgrade-notes.md) for details.
 
 The examples use APIs added in 6.7.17.0: the `McpToolResponse` helpers that end in `Result`, such as `successResult()`, and the `description` argument of `#[McpToolGroup]`. On earlier versions, return the string of `success()` and `error()` instead, see [Returning a string is deprecated](#returning-a-string-is-deprecated), and leave out the `description` argument. The `annotations` argument of `#[McpTool]` comes from the MCP SDK and also works on 6.7.16.0.
 

@@ -29,6 +29,41 @@ Since Shopware 6.7.17.0, a `DELETE` of an unknown session gets HTTP 404 instead 
 
 If `symfony/mcp-bundle` is not installed, the endpoint answers with HTTP 404.
 
+Since Shopware 6.7.18.0, the endpoint is switched off by default and has to be switched on per sales channel, see [Switching the endpoint on](#enable-the-endpoint).
+
+## Switching the endpoint on {#enable-the-endpoint}
+
+Since Shopware 6.7.18.0, `/store-api/_mcp` is off by default and is switched on per sales channel. The sales channel access key is not a secret, because headless frontends ship it to the browser. The merchant therefore decides for each sales channel whether agents may connect at all.
+
+There are two ways to switch it on:
+
+- **Administration:** Open the sales channel and use the switch "AI agent access (MCP)" in the "Status" card. The switch is shown for Storefront and Headless sales channels.
+- **System config:** Set `core.mcp.storeApiEnabled`. A sales channel without its own value uses the value for all sales channels, so a value without a sales channel switches the endpoint on or off for the whole installation.
+
+```bash
+# switch the endpoint on for all sales channels
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+
+# switch it off for one sales channel again
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled false
+```
+
+A sales channel that has the endpoint switched off answers every request with HTTP 404, whatever the method. That covers `initialize`, `tools/list`, `tools/call`, `server/discover`, and `DELETE`. The body is a JSON-RPC error, and the code of the failure is in `error.data.errorCode`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "",
+  "error": {
+    "code": -32600,
+    "message": "The Store API MCP endpoint is not enabled for this sales channel.",
+    "data": { "errorCode": "MCP__STORE_API_DISABLED" }
+  }
+}
+```
+
+Check `error.data.errorCode` to tell a switched off endpoint from other 404 answers, such as a missing `symfony/mcp-bundle`. Shopware checks the switch before the session ID, the rate limiter, and the protocol, so a request to a switched off sales channel creates no session and uses none of the rate limit. A request without a resolvable sales channel is treated as switched off.
+
 ## Authentication and authorization
 
 The endpoint uses standard Store API authentication:
@@ -44,7 +79,7 @@ No customer login is required. Whether a customer is logged in only changes what
 Authorization differs from the Admin API server in two important ways:
 
 - **No Admin API ACL.** Access is bounded by the Store API and the current sales-channel context, not by ACL privileges.
-- **No MCP allowlist.** The per-integration and per-user allowlists apply to the Admin API server only. Every tool registered for the Store API scope is reachable by every client that can authenticate against the sales channel.
+- **No MCP allowlist.** The per-integration and per-user allowlists apply to the Admin API server only. Every tool registered for the Store API scope is reachable by every client that can authenticate against a sales channel that has the endpoint switched on.
 
 Keep both in mind when you register your own Store API tools: the sales channel context is the entire security boundary, so each tool must validate its own input and scope its own data access.
 
@@ -62,9 +97,9 @@ The Store API server keeps its sessions in its own session store, separate from 
 
 The server advertises `instructions` during `initialize` that state the same thing:
 
-> This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, then use shopware-toolsets-list and shopware-toolset-enable to make a matched tool callable if your client cannot invoke it inline. Read the resource template shopware://openapi/store/entity/{entity} for the Store API schema of an entity: the fields the Store API exposes with their types and allowed values.
+> This MCP server exposes Store API capabilities. All operations run in the current sales-channel context and use Store API authentication headers. The advertised tool list is not the full catalogue: if no advertised tool matches the requested action, call shopware-tool-search first instead of assuming the action is unsupported, then find its toolset with shopware-toolsets-list and enable it with shopware-toolset-enable before you call the tool: most clients refuse a tool that is not advertised yet. Questions about this session itself, such as the sales channel, language or currency in use, or whether a customer is logged in, are answered by shopware-store-api-context in the store-api toolset; do not answer them without it. Read the resource template shopware://openapi/store/entity/{entity} for the Store API schema of an entity: the fields the Store API exposes with their types and allowed values.
 
-On the stateless 2026-07-28 revision, the instructions tell the client to call a matched tool by name, or to reconnect with its toolset in `?toolsets=`, for example `?toolsets=store-api`. The last sentence, about the resource template, is part of the instructions since Shopware 6.7.18.0.
+On the stateless 2026-07-28 revision, the instructions tell the client to call a matched tool by name, or to reconnect with its toolset in `?toolsets=`, for example `?toolsets=store-api`. The last two sentences, about `shopware-store-api-context` and the resource template, are part of the instructions since Shopware 6.7.18.0.
 
 ## Tools
 
@@ -132,7 +167,7 @@ Sessions on this endpoint are not bound to a caller, unlike sessions on `/api/_m
 
 Since Shopware 6.7.18.0, the endpoint serves the stateless 2026-07-28 revision by default, next to the handshake revisions. Set `shopware.mcp.protocol_era.store_api` to `legacy` to serve only the handshake revisions. On the stateless revision, clients select toolsets with `?toolsets=`, and the endpoint announces no list changes. It answers `subscriptions/listen` with the JSON-RPC error `-32601`. See [Protocol revisions](./configuration.md#protocol-revisions).
 
-Rate limiting uses its own bucket, `mcp_store_api`: 120 requests per minute in a sliding window, keyed on the sales channel and context token, plus an additional per-client-IP limit with the same value. Before 6.7.16.0, the bucket used `time_backoff` with an additional limit of 600 requests per 10 minutes. The limits are deliberately tighter than the Admin API's, because a context token is cheap to rotate. See [Rate limiting](./configuration.md#rate-limiting).
+Rate limiting applies to sales channels that have the endpoint switched on and uses its own bucket, `mcp_store_api`: 120 requests per minute in a sliding window, keyed on the sales channel and context token, plus an additional per-client-IP limit with the same value. Before 6.7.16.0, the bucket used `time_backoff` with an additional limit of 600 requests per 10 minutes. The limits are deliberately tighter than the Admin API's, because a context token is cheap to rotate. See [Rate limiting](./configuration.md#rate-limiting).
 
 ## Advertising the endpoint
 
@@ -141,6 +176,7 @@ Headless and API sales channels can advertise the endpoint through the `agentic`
 - The `agentic` file family is enabled for the sales channel in the Administration.
 - The sales channel resolves a base URL from one of its domains.
 - The sales channel is of type API (headless).
+- Since Shopware 6.7.18.0, the endpoint is switched on for the sales channel, see [Switching the endpoint on](#enable-the-endpoint). A sales channel that has it switched off does not list an endpoint that would answer 404.
 
 The generated entry looks like this:
 
@@ -155,7 +191,7 @@ The generated entry looks like this:
 }
 ```
 
-The endpoint itself has no toggle: it is reachable for every sales channel with a valid access key, whether or not it is advertised. See [Agentic files](../../../guides/plugins/plugins/storefront/templates/agentic-files.md) for how to enable and override the templates.
+Advertising is separate from switching the endpoint on: the catalogue entry follows the switch, but switching the endpoint on does not enable the `agentic` file family. See [Agentic files](../../../guides/plugins/plugins/storefront/templates/agentic-files.md) for how to enable and override the templates.
 
 ## Extending the Store API server
 
