@@ -66,7 +66,7 @@ When an app is installed, updated, activated, deactivated, or deleted, Shopware 
 :::info How notifications reach the client
 On the session-based handshake revisions, notifications are queued into the MCP session rather than pushed. Since Shopware 6.7.16.0, a session detects an app change on its next request, and the client receives the notification with a later response. A client that sends no further request sees nothing. Queuing also requires a configured session store — see [Session store](../../../products/tools/mcp-server/configuration.md#session-store).
 
-Since 6.7.17.0, clients on the stateless 2026-07-28 revision receive the change through `subscriptions/listen` within about a second, if the shop serves that revision. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
+Since 6.7.17.0, clients on the stateless 2026-07-28 revision receive the change through `subscriptions/listen` within about a second, if the shop serves that revision. Since 6.7.18.0, the Admin API endpoint serves it by default. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
 
 Since 6.7.17.0, an edit of an MCP allowlist and a change of a user's `admin` flag emit these notifications as well. Plugins and Symfony bundles register their capabilities at container build time, so their changes are not announced to running sessions.
 :::
@@ -127,16 +127,52 @@ Each `<property>` maps to a JSON Schema property in the tool's `inputSchema`:
 | `description` | no       | Description shown to the AI client                                                                |
 | `required`    | no       | Whether the parameter is required (default: `false`)                                              |
 
+### Tool annotations
+
+Since Shopware 6.7.18.0, `<mcp-tool>` takes two optional attributes that Shopware sends as the [tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations) of the MCP specification. MCP clients use them to decide when to ask the user before a call:
+
+| Attribute     | Annotation        | Description                                                                                                                    |
+| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `read-only`   | `readOnlyHint`    | `true` when the tool never changes data, so clients can call it without asking the user                                        |
+| `destructive` | `destructiveHint` | `true` when the tool can remove or overwrite existing data, `false` when it only adds data. Only meaningful when not read-only |
+
+When you leave an attribute out, Shopware sends no hint for it, and clients assume the tool may change data and is destructive. Without both attributes, the tool has no annotations. The `mcp-1.0.xsd` schema declares both as optional booleans:
+
+```xml
+<xs:attribute name="read-only" type="xs:boolean" use="optional"/>
+<xs:attribute name="destructive" type="xs:boolean" use="optional"/>
+```
+
+A read-only tool:
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+The app fails to install or update with the error `Contradicting MCP tool annotations in mcp.xml`, which names the tool, when the attributes contradict each other or the privileges:
+
+- `read-only="true"` together with `destructive="true"`
+- `read-only="true"` on a tool whose `<required-privileges>` contain a privilege that does not end in `:read`
+
+`read-only="true" destructive="false"` is valid.
+
 ### Required privileges
 
-List the ACL privileges your tool needs with `<required-privileges>`. The admin UI uses this list to warn operators when an integration's role is missing privileges a tool expects.
+List the ACL privileges your tool needs with `<required-privileges>`. Since Shopware 6.7.18.0, Shopware checks them for every call on the Admin API endpoint before it calls your tool. A caller whose ACL role lacks one of them gets a failed call with the code `missing_privilege` and the missing privileges in `details.privileges`, and your webhook or app script is not called. The Administration also uses the list to warn operators when an integration's role is missing privileges a tool expects.
 
 Every privilege in `<required-privileges>` must also be declared in the `<permissions>` of your manifest, because the tool runs with the app's integration role. Otherwise, the app fails to install or update, and the error names the tool and the missing privilege. Starting with Shopware 6.7.16.0, this also applies to apps without a `<permissions>` block. Before, those apps skipped the check.
 
-How strictly these privileges are enforced depends on the URL mode:
+The check applies to both URL modes:
 
-- **External URL** (`https://...`): informational only. Shopware does not check these privileges before calling your webhook. Your app must enforce them on its own side - for example, by validating `source.shopId` against what that shop is permitted to do in your backend.
-- **Internal path** (`/...`): enforced by Shopware. The call is dispatched as a Symfony subrequest via the normal Admin API stack, so the integration's ACL role is checked just as with any other API call. Declare the privileges accurately so the Admin UI can warn operators about gaps.
+- **External URL** (`https://...`): Shopware checks the privileges before it calls your webhook. Before 6.7.18.0, the list was informational only for external URLs, and Shopware called the webhook without checking it. If your backend controls access in other ways, for example by validating `source.shopId` against what that shop is permitted to do, keep doing so.
+- **Internal path** (`/...`): Shopware checks the privileges before the call, too. The call is then dispatched as a Symfony subrequest via the normal Admin API stack, so the ACL role is also checked as with any other API call.
+
+Declare exactly the privileges the tool needs. Since 6.7.18.0, an integration whose role lacks one of them can no longer call the tool, even if the tool does not use the privilege in every call.
 
 ## URL modes: external vs internal
 
@@ -271,7 +307,7 @@ For binary content, return a `blob` string with base64-encoded data instead of `
 
 A `uri` field in the response is optional and ignored. Shopware always uses the URI declared in `mcp.xml`. A non-empty `mimeType` in the response takes precedence over the `mime-type` in `mcp.xml`. Since Shopware 6.7.17.0, a plain-text response is no longer accepted. Wrap the content in a JSON object.
 
-Since 6.7.17.0, invalid JSON, malformed messages or resource contents, and a `{"success": false, "error": "..."}` response produce an MCP error for the client. The error carries your `error` message, or a message that names the prompt or resource and what is wrong with the response.
+Since 6.7.17.0, invalid JSON, malformed messages or resource contents, and a `{"success": false, "error": "..."}` response produce an MCP error for the client. The error carries your `error` message, or a message that names the prompt or resource and what is wrong with the response. Since 6.7.18.0, an HTTP status outside 2xx, an empty body, or an unreachable endpoint fails with the generic messages described in [Returning a response](#returning-a-response), also for an internal path.
 
 ## Verifying the signature
 
@@ -316,9 +352,38 @@ Return JSON as the tool result body. When the call succeeds, Shopware forwards t
 
 For consistency with core tools, follow the `{"success": bool, "data": ..., "_meta": ...}` / `{"success": false, "error": "..."}` convention. If an external response decodes to an array without a `success` key, Shopware logs a warning; it does not reject the response solely for that omission.
 
-On a timeout, connection error, or HTTP 4xx or 5xx, Shopware does not forward the app's body. The client receives `{"success": false, "error": "App capability \"…\" execution failed: …"}`, including the exception message. For an internal path, Shopware returns the response body whatever the HTTP status. An empty body becomes `{"success": false, "error": "Empty response"}`.
+To report a failure with a message of your own, return the failure envelope, with any HTTP status:
+
+```json
+{"success": false, "error": "Order 10042 is locked in the ERP.", "code": "erp_locked"}
+```
+
+Since Shopware 6.7.18.0, every other failure is a failed tool call with `isError: true` and the code `app_error`, for both URL modes. The message is generic and doesn't contain your response body or an exception message. Shopware logs the details:
+
+| Situation                                                       | Message to the client                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| HTTP status outside 2xx, body is not a failure envelope         | `App capability "<name>" failed with HTTP status <status>.`                            |
+| Same, body is a Shopware `{"errors": [...]}` response           | The message above, followed by the `detail` or `title` of the first error              |
+| 2xx with an empty body                                          | `App capability "<name>" returned an empty response.`                                  |
+| Timeout or connection error of an external URL                  | `App capability "<name>" could not be reached.`                                        |
+| Exception during an internal-path call                          | `App capability "<name>" internal execution failed.`                                   |
+
+Before 6.7.18.0, the client received `{"success": false, "error": "App capability \"…\" execution failed: …"}` with the exception message, an internal path returned the response body whatever the HTTP status, and an empty body became `{"success": false, "error": "Empty response"}`.
 
 Starting with Shopware 6.7.16.0, Shopware reads a body with a boolean `success` as a tool result. A top-level `code`, or `error` as an object with `message` and `code`, becomes `structuredContent.error.code`. Other top-level keys become metadata. Any other body is passed on as text only.
+
+Since 6.7.18.0, a failure envelope can also locate the problem like the errors of core tools. Shopware copies `pointer` (a JSON pointer to the field, such as `/since`), `recordIndex` (an integer), and `details` (an object) into `structuredContent.error`:
+
+```json
+{
+  "success": false,
+  "error": "record 0, /since: The date is in the future.",
+  "code": "validation_failed",
+  "pointer": "/since",
+  "recordIndex": 0,
+  "details": {"latestAllowed": "2026-12-10"}
+}
+```
 
 Since Shopware 6.7.17.0, the client gets the result in the format of its protocol revision. Clients on 2025-06-18 and later get your `data` as plain JSON in the text block and as `structuredContent`, with `isError` for a failed call. Clients on older revisions get your body as the text block. In 6.7.16.x, every client got your body as the text block. The envelope stays the response format of app tools. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format).
 

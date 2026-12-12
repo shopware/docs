@@ -42,7 +42,7 @@ Tools let the AI agent call your code to take action or fetch data.
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-prefixed with the app name, and all tools from an active app form a toolset named after the app's technical name. Use `<required-privileges>` to help the admin UI warn operators about missing ACL roles. Use `url="/..."` to route to an app script instead of an external URL.
+Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-prefixed with the app name, and all tools from an active app form a toolset named after the app's technical name. Use `<required-privileges>` to list the ACL privileges the tool needs. Since 6.7.18.0, Shopware checks them before every call, and a caller that lacks one gets `missing_privilege`. Since 6.7.18.0, the optional `read-only` and `destructive` attributes of `<mcp-tool>` set the `readOnlyHint` and `destructiveHint` [tool annotations](../../../guides/plugins/apps/mcp-server.md#tool-annotations). Use `url="/..."` to route to an app script instead of an external URL.
 
 ```xml
 <mcp-tools>
@@ -59,7 +59,7 @@ Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-p
 </mcp-tools>
 ```
 
-Webhook response: return a JSON object, ideally following the `{"success": bool, "data": ...}` envelope.
+Webhook response: return a JSON object, ideally following the `{"success": bool, "data": ...}` envelope. Report your own failures with `{"success": false, "error": "...", "code": "..."}`. Since 6.7.18.0, a response with an HTTP status outside 2xx and without that envelope, an empty body, or an unreachable endpoint fails the call with the code `app_error` and a generic message.
 
 → [Full app guide](../../../guides/plugins/apps/mcp-server.md): webhook protocol, signature verification, lifecycle
 
@@ -77,14 +77,14 @@ class OrdersTool extends McpToolResponse
 {
     public function __invoke(int $limit = 10): McpToolResult
     {
+        // order:read is checked before __invoke() runs
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
-            return $error;
-        }
         // ... query and return $this->successResult([...])
     }
 }
 ```
+
+Since 6.7.18.0, Shopware enforces the privileges declared with `#[McpToolRequires]` before the tool runs. Conditional arguments such as `whenArgument` or `exceptDryRun` limit a privilege to the calls that need it, see [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges). On earlier versions, also call `requirePrivilegeResult()` in the tool. An exception the tool does not handle is reported to the client with a code, such as `internal_error`, instead of the generic JSON-RPC error `-32603`, see [Unhandled exceptions](../../../guides/plugins/plugins/mcp-server.md#unhandled-exceptions).
 
 Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
 

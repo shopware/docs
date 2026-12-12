@@ -64,6 +64,10 @@ When called with `dryRun: true`, the tool must not change anything. It validates
 
 If validation fails, return an error at this stage. The merchant is then never asked to approve a change that can't run.
 
+A tool that extends `McpToolResponse` can build the preview by running the real write and rolling it back with `executeWithDryRunResult()`. Since Shopware 6.7.18.0, such a dry run has no side effects outside the database: Shopware dispatches no written events, delivers or queues no webhooks, drops new messages on the default message bus, sends no mail through `MailSender`, and triggers no flows. The context carries the state `Context::DRY_RUN` during the dry run. Anything else stays your tool's responsibility, for example a listener that calls an external system directly. Such code should check `$context->hasState(Context::DRY_RUN)`. A failing dry run returns the same error as the real write would. See [Dry-run behavior](./tools-reference.md#dry-run-behavior).
+
+The core write tools follow the same contract. `shopware-entity-sync` and `shopware-state-transition`, added in 6.7.18.0, declare `dryRun` with a default of `true`.
+
 ### R3 - Commit from the arguments alone
 
 When called with `dryRun: false`, the tool performs the change and returns the result, including the identifiers of created or modified records. The commit call arrives with the same arguments as the preview call, apart from `dryRun`. Don't depend on any state from the preview call.
@@ -117,7 +121,7 @@ The preview and commit steps happen in separate MCP sessions, possibly minutes a
 
 ## Implement a write tool in a plugin
 
-The example below is a complete write tool for a plugin. It extends `McpToolResponse` to use Shopware's result helpers, returns a `McpToolResult`, and follows rules R1 to R3. Before Shopware 6.7.17.0, use the string helpers `success()`, `error()`, and `requirePrivilege()` and return a `string` instead.
+The example below is a complete write tool for a plugin. It extends `McpToolResponse` to use Shopware's result helpers, returns a `McpToolResult`, and follows rules R1 to R3. Since Shopware 6.7.18.0, Shopware checks the privilege declared with `#[McpToolRequires]` before the tool runs, for the preview and the commit alike, so the tool doesn't check it again. Before 6.7.18.0, also call `$this->requirePrivilegeResult($context, 'promotion:update')` at the start of `__invoke()`. Before Shopware 6.7.17.0, use the string helpers `success()`, `error()`, and `requirePrivilege()` and return a `string` instead.
 
 ```PHP
 <?php declare(strict_types=1);
@@ -153,10 +157,6 @@ final class PromotionPauseTool extends McpToolResponse
     public function __invoke(string $promotionId, bool $dryRun = true): McpToolResult
     {
         $context = $this->contextProvider->getContext();
-
-        if ($error = $this->requirePrivilegeResult($context, 'promotion:update')) {
-            return $error;
-        }
 
         $promotion = $this->promotions->find($promotionId, $context);
 
@@ -221,7 +221,7 @@ Tools that an app exposes over a webhook follow the same contract. Declare `dryR
 
 * **Stateless between calls** - Preview and commit arrive in different sessions. Never store the preview and replay it on commit. Recompute from the arguments.
 * **Idempotent commits where possible** - Copilot executes an approval once, but network retries can repeat a call. Design the commit so that running it twice with the same arguments is harmless.
-* **Privileges are the merchant's** - Copilot acts with the permissions of the merchant who is chatting. Check the privilege your change needs with `requirePrivilegeResult()` and declare it with `McpToolRequires` so that shop administrators can configure roles.
+* **Privileges are the merchant's** - Copilot acts with the permissions of the merchant who is chatting. Declare the privilege your change needs with `McpToolRequires` so that shop administrators can configure roles. Since Shopware 6.7.18.0, Shopware enforces the declaration before the tool runs and returns `missing_privilege` with the missing privileges in `details.privileges`. A declared privilege is also needed for the preview, unless you declare it with `exceptDryRun: true`. Use `requirePrivilegeResult()` only for privileges the attribute cannot express, or on versions before 6.7.18.0.
 * **Result helpers** - Always return through `successResult()` or `errorResult()`. Copilot treats a failed call as a tool error and doesn't proceed to the commit. A failed call carries `isError: true`, and `success: false` for clients on protocol revisions before 2025-06-18. Before Shopware 6.7.17.0, return through `success()` or `error()`.
 * **Response size** - Responses larger than 100 KB are returned through a resource URI instead of inline. Keep previews and results compact, so Copilot can use them directly.
 * **Timeouts** - Copilot waits a few seconds for a tool call. Long-running work should return quickly and continue asynchronously, reporting a reference the merchant can check.
@@ -237,7 +237,7 @@ Follow these steps to verify that Copilot discovers and calls your tool correctl
     bin/console debug:mcp
     ```
 
-2. Call the shop's MCP endpoint directly with an Admin API token. Enable your toolset with `shopware-toolset-enable`, call the tool with `dryRun: true`, and check that nothing changed. Then call it with `dryRun: false` and verify the change.
+2. Call the shop's MCP endpoint directly with an Admin API token. Select your toolset in the endpoint URL, for example `/api/_mcp?toolsets=myext-promotions`, or enable it with `shopware-toolset-enable` on a session-based protocol revision. Call the tool with `dryRun: true`, and check that nothing changed. Then call it with `dryRun: false` and verify the change.
 
 3. In the Copilot chat, ask for the change in plain language. Copilot should search for your tool, show an approval card with your preview, and apply the change after approval.
 
@@ -256,7 +256,7 @@ Copilot as a service does not have access to tables created by your plugin/app. 
 The `dryRun` contract is Copilot's first mechanism for safely running tools it hasn't seen before. It has two known gaps:
 
 * Tools that change data but can't offer a meaningful preview, such as file uploads, cannot use this approval flow. If published without `dryRun`, they are treated as read-only and may execute immediately without merchant approval, so expose them only when that behavior is acceptable.
-* The contract relies on a naming convention. Since Shopware 6.7.17.0, you can also declare the standard MCP tool annotations, such as `readOnlyHint` and `destructiveHint`, with the `annotations` argument of `#[McpTool]`. Other MCP clients use them to decide when to ask the user. For the Copilot approval step, declare `dryRun` as well.
+* The contract relies on a naming convention. Since Shopware 6.7.17.0, you can also declare the standard MCP tool annotations, such as `readOnlyHint` and `destructiveHint`, with the `annotations` argument of `#[McpTool]`. Since 6.7.18.0, app tools declare them with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`. Other MCP clients use them to decide when to ask the user. For the Copilot approval step, declare `dryRun` as well.
 
 ## Checklist before you publish
 
@@ -266,6 +266,6 @@ The `dryRun` contract is Copilot's first mechanism for safely running tools it h
 * Commit calls work from the arguments alone and are safe to repeat.
 * Descriptions explain when to use the tool and mention the `dryRun` behavior.
 * Since Shopware 6.7.17.0, tools also declare annotations that match their behavior: `readOnlyHint: true` on read-only tools, `destructiveHint: true` on tools that change or remove data. Write tools still declare `dryRun`.
-* Privileges are declared and checked.
+* Privileges are declared with `McpToolRequires`. Before Shopware 6.7.18.0, they are also checked in the tool.
 
 Now that your tools follow the approval contract, see [MCP Support in Shopware](./index.md) for the full list of tool, resource, and prompt extension points the MCP server offers.

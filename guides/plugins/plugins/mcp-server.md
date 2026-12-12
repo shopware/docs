@@ -18,9 +18,11 @@ Use a plugin when:
 For remote/webhook-based capabilities, see [Extending via App](../apps/mcp-server.md). For a side-by-side comparison of all three extension types, see [Extending the MCP Server](../../../products/tools/mcp-server/extending.md).
 
 :::info Version requirements
-This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See [Configuration](../../../products/tools/mcp-server/configuration.md) for details.
+This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See the [Upgrade notes](../../../products/tools/mcp-server/upgrade-notes.md) for details.
 
 The examples use APIs added in 6.7.17.0: the `McpToolResponse` helpers that end in `Result`, such as `successResult()`, and the `description` argument of `#[McpToolGroup]`. On earlier versions, return the string of `success()` and `error()` instead, see [Returning a string is deprecated](#returning-a-string-is-deprecated), and leave out the `description` argument. The `annotations` argument of `#[McpTool]` comes from the MCP SDK and also works on 6.7.16.0.
+
+Since 6.7.18.0, Shopware enforces the privileges a tool declares with `#[McpToolRequires]` before the tool runs, so the examples don't check them in `__invoke()`. On earlier versions, the attribute is declarative only: call `$this->requirePrivilegeResult()` for every declared privilege, see [Required privileges](#required-privileges).
 :::
 
 ## Naming convention
@@ -93,10 +95,8 @@ class MyTool extends McpToolResponse
         int $limit = 10,
     ): McpToolResult
     {
+        // order:read is declared with #[McpToolRequires] and checked before __invoke() runs
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
-            return $error;
-        }
 
         $criteria = new Criteria();
         $criteria->addFilter(/* ... */);
@@ -120,11 +120,17 @@ class MyTool extends McpToolResponse
 - Parameter types on `__invoke()` are mapped to JSON schema. Supported: `string`, `int`, `float`, `bool`. Default values make parameters optional.
 - Describe each parameter with `#[Schema(description: '...')]` from `Mcp\Capability\Attribute\Schema` on the `__invoke()` parameter. The MCP SDK copies the text into the parameter's `description` in `inputSchema`. A `@param` docblock works as a fallback, but core uses the attribute, and the attribute wins when both are present. See [Best Practices](../../../products/tools/mcp-server/best-practices.md#write-tool-descriptions-for-agent-routing).
 - Obtain the request context via `McpContextProvider::getContext()` injected through the constructor. Do not add a `Context` parameter to `__invoke()`. The MCP SDK does not inject it there.
-- `requirePrivilegeResult()` returns an error result on failure; check its return value with `if ($error = $this->requirePrivilegeResult(...)) { return $error; }`. `#[McpToolRequires]` is declarative only; without this call there is no runtime enforcement.
+- Declare the privileges of the tool with `#[McpToolRequires]`. Since 6.7.18.0, Shopware checks them before `__invoke()` runs, so don't check them again in the tool. Use `requirePrivilegeResult()` only for a privilege the attribute cannot express, and check its return value with `if ($error = $this->requirePrivilegeResult(...)) { return $error; }`. See [Required privileges](#required-privileges).
 - Never use `Context::createDefaultContext()` inside a tool. It bypasses the integration's ACL. Use `McpContextProvider::getContext()` instead.
 - Declare `__invoke(): McpToolResult` and return the result of `$this->successResult()` or `$this->errorResult()`. `successResult()` takes the data, the metadata, and an optional summary for the model. Shopware renders the result in the format of the client's protocol revision and stores results larger than about 100 KB, see [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format). A tool that only has text for the model returns `McpToolResult::text('…')`.
-- Pass a stable error code as the second argument of `$this->errorResult()`, such as `McpToolError::NOT_FOUND` or `McpToolError::INVALID_ARGUMENTS` from `Shopware\Core\Framework\Mcp\Result\McpToolError`. The default is `McpToolError::TOOL_ERROR`. The third argument takes error details, such as the rejected fields.
-- Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations).
+- Pass a stable error code as the second argument of `$this->errorResult()`, such as `McpToolError::NOT_FOUND` or `McpToolError::INVALID_ARGUMENTS` from `Shopware\Core\Framework\Mcp\Result\McpToolError`. The default is `McpToolError::TOOL_ERROR`. The third argument takes error details, such as the rejected fields. Don't put the message of an unexpected exception into `errorResult()`, see [Unhandled exceptions](#unhandled-exceptions).
+- Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations). Keep the hint consistent with the declared privileges: a tool whose `#[McpToolRequires]` privileges are all `:read` privileges states `readOnlyHint`, and a tool with `readOnlyHint: true` declares no other privilege. An explicit `readOnlyHint: false` is fine for a tool that changes data no privilege covers, such as a cart. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` checks this, conditional privileges included. Until 6.8.0, it is in `core-rules.neon` only, so add it to the `rules` of your `phpstan.neon` to check your tools:
+
+    ```neon
+    rules:
+        - Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule
+    ```
+
 - A tool can declare the JSON Schema of its result with the `outputSchema` argument of `#[McpTool]`. Since 6.7.17.0, the MCP SDK validates `structuredContent` against it. A result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array:
 
     ```php
@@ -140,6 +146,58 @@ class MyTool extends McpToolResponse
     ```
 
 - Since 6.7.16.0, a `%` in a description or schema is kept as written. Before, text between two `%` without whitespace, such as "5%-10%", was read as a container parameter and broke the MCP endpoint. If you wrote `%%` as a workaround, remove it, otherwise the description now shows `%%`.
+
+### Read tools
+
+Since 6.7.18.0, the core read tools read with DAL inheritance, so a variant is searched, filtered, and returned with the values it inherits from its parent product. A read tool of your own gets the same behavior with `withInheritance()` of `McpToolResponse`. It returns a copy of the context with inheritance enabled:
+
+```php
+$context = $this->withInheritance($this->contextProvider->getContext());
+```
+
+Don't call `setConsiderInheritance()` on the context of `McpContextProvider`, because the rest of the request shares that object. Write tools keep the unchanged context.
+
+A tool that returns entities through `JsonEntityEncoder` can use the `McpEntityIncludes` trait (`@experimental`). `applyDefaultIncludes()` sets compact default `includes` when the caller sends none and adds the `translated` block otherwise. Since 6.7.18.0, it returns the entities whose `translated` block it added. Pass that list to `narrowTranslated()` after encoding, so that `translated` keeps only the translated fields the caller listed in `includes`:
+
+```php
+$narrowedEntities = $this->applyDefaultIncludes($definition, $criteria);
+
+$entity = $repository->search($criteria, $context)->getEntities()->get($id);
+
+return $this->successResult($this->narrowTranslated(
+    $this->encoder->encode($criteria, $definition, $entity, '/api'),
+    $definition,
+    $criteria,
+    $narrowedEntities,
+));
+```
+
+### Write tools and dry runs
+
+A write tool previews its changes with `executeWithDryRunResult()`. It runs the operation in a database transaction and always rolls it back:
+
+```php
+if ($dryRun) {
+    return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($payload, $context));
+}
+
+return $this->write($payload, $context);
+```
+
+Since 6.7.18.0, the context carries the state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW` while the operation runs. During that time, Shopware:
+
+- does not dispatch `EntityWrittenContainerEvent`, so there is no cache invalidation, no indexing, and no update of the search cluster, and your listeners of that event don't see the write
+- does not run the `addSuccess()` callbacks of `EntityWriteEvent` and `EntityDeleteEvent`; error callbacks still run
+- delivers and queues no webhooks of apps or users
+- drops every message newly dispatched to the default message bus
+- sends no mail through `MailSender`
+- triggers no flows
+
+A dry run does not cover code that reacts to the write in another way, for example a listener of `EntityWriteEvent` or your tool itself calling an external system, or code that sends mail without `MailSender`. Such code checks `$context->hasState(Context::DRY_RUN)` and skips the call.
+
+Since 6.7.18.0, when the operation throws, `executeWithDryRunResult()` rolls back and rethrows the exception. Shopware then reports it with the same code and pointer as a failed real write, see [Unhandled exceptions](#unhandled-exceptions). If the rollback fails, the client receives `internal_error` with the message "Dry-run rollback failed: data may have been persisted." Before 6.7.18.0, the helper returned the exception message as an error result.
+
+A dry run needs the same declared privileges as the write. To let a caller without the write privilege run the preview, add `exceptDryRun: true` to that privilege, see [Required privileges](#required-privileges).
 
 ### Returning a string is deprecated
 
@@ -190,7 +248,7 @@ The attribute is optional. Without it, Shopware uses the longest hyphen-separate
 
 Because the inferred group depends on which other tools are registered without a group, declare the group explicitly when you need a stable toolset name or want a different grouping. An explicit group also takes precedence over the group Shopware derives for app tools.
 
-The `discovery` group is reserved for the core discovery tools `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`. Do not use it for your own tools.
+The `discovery` group is reserved for the core discovery tools `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`, and since 6.7.18.0 for the core tool `shopware-mcp-feedback`. Do not use it for your own tools.
 
 Starting with Shopware 6.7.16.0, a tool that declares `#[McpToolGroup('discovery')]` is moved to the `other` toolset when the container is built. It stays callable and can be enabled, but it is no longer advertised at the start of a session. `bin/console debug:mcp` lists such tools in a warning, and the PHPStan rule `shopware.mcpReservedToolGroup` reports them. To make your tools visible on the first `tools/list`, give them a group of their own and let clients select it with `?toolsets=<group>`, see [Select toolsets when connecting](../../../products/tools/mcp-server/getting-started.md#select-toolsets-when-connecting).
 
@@ -213,17 +271,78 @@ Only declare a dependency when it is genuinely required; unnecessary dependencie
 
 ### Required privileges
 
-Declare the [ACL privileges](../../../products/tools/mcp-server/configuration.md#acl-and-permissions) your tool needs with `#[McpToolRequires]` so operators can configure roles correctly:
+Declare the [ACL privileges](../../../products/tools/mcp-server/configuration.md#acl-and-permissions) your tool needs with `#[McpToolRequires]`:
 
 ```php
 // Static privilege
 #[McpToolRequires('order:read')]
 
-// Dynamic privilege (entity name comes from a runtime parameter)
-#[McpToolRequires(entityParam: 'entity', operations: ['read', 'update'])]
+// Dynamic privilege (entity name comes from a runtime parameter), renders as "<entity>:read"
+#[McpToolRequires(entityParam: 'entity', operations: ['read'])]
 ```
 
-The attribute is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output. You still must call `$this->requirePrivilegeResult($context, 'order:read')` inside `__invoke()` for actual runtime enforcement.
+Since 6.7.18.0, Shopware enforces the declaration on the Admin API endpoint before it calls `__invoke()`. It checks the context of the MCP call, so a tool does not check a declared privilege itself. The attribute is repeatable, and a call needs every privilege that applies to it. A call that lacks one never reaches the tool and fails with the code `missing_privilege`. The message lists the missing privileges, and `details.privileges` holds them as a list:
+
+```json
+{
+  "error": {
+    "code": "missing_privilege",
+    "message": "Missing privilege: order:update",
+    "details": {"privileges": ["order:update"]}
+  }
+}
+```
+
+The DAL still checks the ACL of every repository operation on top. `bin/console debug:mcp`, the capabilities API, and the integration allowlist show operators every privilege a tool can need, conditional ones included.
+
+Before 6.7.18.0, the attribute was declarative only, and a tool had to call `$this->requirePrivilegeResult()` for each privilege. Since 6.7.18.0, a privilege that is declared but not needed blocks calls, so declare only what the tool needs. Keep `requirePrivilegeResult()` for a privilege that the attribute cannot express. Since 6.7.18.0, its failure also carries `details.privileges`.
+
+If `entityParam` names an entity that does not exist, Shopware checks no privilege for it, and the tool returns its own not-found error.
+
+#### Conditional privileges
+
+A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpToolRequires]` takes these named arguments as conditions. The examples come from core tools:
+
+- `whenArgument`: needed only when the call sets that argument. Missing, `null`, `false`, an empty string, and an empty array count as not set. Together with `whenArgumentEquals`, needed only when the argument has exactly that value:
+
+    ```php
+    #[McpToolRequires('product:update', whenArgument: 'productId')]
+    #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
+    ```
+
+- `exceptDryRun`: not needed while the `dryRun` argument is `true` or missing. Any other value needs it:
+
+    ```php
+    #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+    ```
+
+- `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record or a list of records as JSON. A record without `id`, or with an `id` that does not exist yet, needs `create`. A record with an existing `id` needs `update`. Shopware looks the ids up with one query per call, and only for a caller that holds exactly one of the two privileges:
+
+    ```php
+    #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+    ```
+
+- `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up. `upsert`, or leaving the argument out, keeps the other conditions of the instance. Any other value needs every operation:
+
+    ```php
+    #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+    ```
+
+- `operationsArgument` (with `entityParam` and the operations `create`, `update`, and `delete`): the argument holds the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like the Admin API sync endpoint reads them. `entityParam` then names the key that holds the entity of an operation. A delete needs `delete` on its entity, and an upsert needs `create` and `update` per record like `recordsArgument`:
+
+    ```php
+    #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+    ```
+
+- `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under this key, and the call needs `<entity>:<operation>` for every distinct entity it names:
+
+    ```php
+    #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
+    ```
+
+Shopware reads the arguments the client sends and does not apply the defaults of your `__invoke()` parameters: an argument the call leaves out counts as not set. The exception is `dryRun`, where a missing value counts as a dry run. A value Shopware cannot interpret, such as records that are not valid JSON, requires every privilege of the instance.
+
+`#[McpToolRequires]` and its arguments are experimental until 6.8.0. For the reasoning behind the conditions, see the [ADR on conditional MCP tool privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
 
 Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege]` from `Shopware\Core\Framework\Mcp\Attribute` instead, with the reason:
 
@@ -422,20 +541,42 @@ class MyTool extends McpToolResponse
 
 ### Unhandled exceptions
 
-Unhandled exceptions in `__invoke()` produce a generic MCP error (`-32603`). Catch known exceptions and return `$this->errorResult($message)` instead:
+Since 6.7.18.0, an exception that escapes `__invoke()` no longer ends as the generic JSON-RPC error `-32603`. Shopware turns it into a tool result with `isError: true` and a code:
+
+- DAL write errors, constraint violations, and database constraints get a code such as `validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, or `write_failed`, with the `pointer` and `recordIndex` of the field where known.
+- A Shopware exception with a 4xx status stays `tool_error` with its message, and `details.errorCode` holds its error code.
+- Any other exception becomes `internal_error` with the fixed message "The tool failed unexpectedly. The cause is in the server log, not in this message." Shopware logs the exception on the `mcp` log channel.
+
+The message of a database exception never reaches the client. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format) for the codes.
+
+So don't wrap the tool in a `catch (\Throwable $e)` that returns `$this->errorResult($e->getMessage())`: a database message names tables, columns, and values. Catch only the exceptions you expect and return an error result with a code of your own, and let everything else propagate. To send a message of your own from deeper code, throw `Mcp\Exception\ToolCallException`. Exceptions of the MCP SDK pass through unchanged, and the client receives their message as an error result:
 
 ```php
-public function __invoke(string $entity): McpToolResult
+use Mcp\Exception\ToolCallException;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+
+public function __invoke(string $orderNumber): McpToolResult
 {
-    try {
-        return $this->successResult(['result' => $data]);
-    } catch (\Throwable $e) {
-        return $this->errorResult($e->getMessage());
+    $order = $this->findOrder($orderNumber, $this->contextProvider->getContext());
+    if ($order === null) {
+        return $this->errorResult(\sprintf('No order with number "%s".', $orderNumber), McpToolError::NOT_FOUND);
     }
+
+    // Unexpected exceptions propagate and are reported with a code
+    return $this->successResult($this->export($order));
+}
+
+private function export(OrderEntity $order): array
+{
+    if ($order->getAmountTotal() <= 0.0) {
+        throw new ToolCallException('Orders without an amount cannot be exported.');
+    }
+
+    // ...
 }
 ```
 
-For write tools, use `$this->executeWithDryRunResult()`, which catches exceptions automatically and returns an error result.
+Before 6.7.18.0, an unhandled exception produced the generic MCP error `-32603`, so tools caught exceptions and returned their message. Remove such catch blocks when you require 6.7.18.0. `executeWithDryRunResult()` rethrows the exception of the operation after the rollback, so the same rules apply to dry runs, see [Write tools and dry runs](#write-tools-and-dry-runs).
 
 ## Further reading
 

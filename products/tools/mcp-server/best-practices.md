@@ -20,7 +20,9 @@ Design tools around what the agent wants to achieve, not around raw CRUD operati
 
 **Instead of** exposing generic create/read/update/delete tools and expecting the agent to chain them correctly, wrap common multi-step workflows into a single tool with flattened parameters.
 
-For example, `shopware-order-state` wraps order, transaction, and delivery state changes into a single call with `orderNumber` and per-entity action parameters, instead of requiring three or more separate state-machine tool calls.
+For example, `shopware-media-upload` downloads a file from a URL, stores it in the media library, and assigns it to a product when the agent passes a `productId`. The agent does not need to create the media record, upload the file, and write the product association in separate calls.
+
+Since 6.7.18.0, `shopware-order-state`, the order-only state tool, is deprecated in favor of `shopware-state-transition`. The new tool moves an order, its transactions and deliveries, and every other record with a state machine in one call, so prefer it in your recipes and prompts. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
 
 **When to add an outcome tool:** If an agent needs three or more tool calls to accomplish a single user intent, that workflow is a candidate for a dedicated outcome tool.
 
@@ -40,17 +42,32 @@ All write tools should default to `dryRun=true`. This lets the agent preview the
 
 Agents tend to be overconfident; they will call a write tool on the first attempt without verifying parameters. A dry-run default forces a two-step pattern that catches mistakes before they cause damage.
 
+Since 6.7.18.0, a dry run through `executeWithDryRunResult()` has no side effects outside the database: it sends no webhooks, messages, or mails and dispatches no written events. A plugin that calls an external system directly from a write listener can still do so, see [Dry-run behavior](./tools-reference.md#dry-run-behavior). The results of `shopware-entity-upsert` and `shopware-entity-delete` name the operation of each record, `insert`, `update`, or `delete`, and a dry run returns the same list as the real write.
+
+The new core write tools follow the same pattern: `shopware-entity-sync` and `shopware-state-transition` default to `dryRun=true` as well.
+
 ### Validate inputs before writing
 
 If a tool accepts a name that maps to an internal enum, registry, or state machine (event names, action names, state transitions), validate it before writing. The database may silently accept invalid values that produce broken data at runtime.
+
+### Guide agents through generic writes
+
+Since 6.7.18.0, the core entity tools give an agent what it needs to build a correct payload and fix a rejected one. Point your prompts and recipes at this flow:
+
+1. **Read the schema first.** `shopware-entity-schema` returns, where they apply, a field `description`, `readOnly`, `maxLength`, `requiredOnCreate`, and `allowedValues` with `strict`. With `strict: false`, extensions may store their own values. Pass `includeStoredValues: true` to also get `storedValues`, the values in the database that are not in `allowedValues`. That call needs the `read` privilege of the entity.
+2. **State the intent with `mode`.** `shopware-entity-upsert` creates or updates each record, depending on whether it exists. Pass `mode: "create"` to fail instead of overwriting an existing record, or `mode: "update"` to fail instead of inserting a new one. On a mismatch, nothing is written. See [shopware-entity-upsert](./tools-reference.md#shopware-entity-upsert).
+3. **Batch with `shopware-entity-sync`.** For imports and bulk changes, or when creates, updates, and deletes on several entities belong to one change, use `shopware-entity-sync` instead of many upsert or delete calls. Its dry run runs the whole batch in one transaction, checks references between the operations, and rolls everything back. See [shopware-entity-sync](./tools-reference.md#shopware-entity-sync).
+4. **Fix the field the error names.** A failed write returns a stable `code`, a `pointer` to the field inside the record, and the `recordIndex` of the record. An unknown field fails with `unknown_field`, and `details.suggestion` names the closest field. Several failures come back as one `write_failed` with a `details.violations` list. See [Error codes](./tools-reference.md#error-codes).
 
 ### Keep allowlists and toolsets focused
 
 Shopware uses progressive discovery so a fresh session advertises only three meta-tools. The agent searches the allowed catalogue and enables additional toolsets as needed. This bounds the startup context even when many tools are installed.
 
+Since 6.7.18.0, Shopware also serves the stateless `2026-07-28` protocol revision by default. On that revision, the toolset tools are not available. A client that calls only advertised tools then needs the toolsets in the endpoint URL, for example `/api/_mcp?toolsets=entity,state`. See [Protocol revisions](./configuration.md#protocol-revisions).
+
 Allowlists still matter. They define the catalogue that discovery can search and remain the call-time security boundary. The practical approach is **one integration per persona or job**, each with a scoped tool allowlist. A persona is a specific role with a specific job; it only includes the tools that role actually needs. For example:
 
-- **Merchant integration:** order state, system config, media upload, theme config. What a store manager needs day-to-day.
+- **Merchant integration:** state transitions, system config, media upload, theme config. What a store manager needs day-to-day.
 - **Developer integration:** entity search, entity schema, aggregate, system config read. What a developer or CI pipeline needs for inspection and debugging.
 - **App-specific integration:** only the tools relevant to a specific workflow or external system.
 
@@ -79,7 +96,7 @@ When a response exceeds about 100 KB of data, Shopware does not inline it. Inste
 The goal is still to keep responses small. Deferred resources still cost tokens when the agent fetches them, and some clients may not automatically follow up.
 
 - **Separate entity rows from aggregations.** Aggregations (especially `terms` or `histogram` with many buckets) can produce thousands of entries. Mixing them with entity rows in a single response compounds the problem — use `shopware-entity-aggregate` for aggregations and `shopware-entity-search` for records; never both in a single tool call.
-- **Use `McpEntityIncludes` in plugin tools.** If your tool returns DAL entity data via `JsonEntityEncoder`, use the `McpEntityIncludes` trait. It automatically strips unrequested associations, thumbnails, and translated duplicates, keeping responses compact without manual field filtering.
+- **Use `McpEntityIncludes` in plugin tools.** If your tool returns DAL entity data via `JsonEntityEncoder`, use the `McpEntityIncludes` trait. It automatically strips unrequested associations, thumbnails, and translated duplicates, keeping responses compact without manual field filtering. Since 6.7.18.0, `applyDefaultIncludes()` returns the entities whose `translated` block it added. Pass that list to `narrowTranslated()` after encoding, so that when the caller sets `includes`, `translated` keeps only the listed fields and is removed when nothing is left.
 - **Paginate large result sets.** Return a bounded `limit` and let the agent increment `page` rather than returning everything at once.
 
 ### Use consistent response shapes
@@ -115,7 +132,7 @@ public function __invoke(
 ): McpToolResult
 ```
 
-**Return the reason for rejecting invalid input.** An exception that escapes `__invoke()` reaches the client as a generic `Error while executing tool`, so the agent has nothing to correct on its retry. Catch the exceptions you expect and return a message that names the rejected part. Tools that extend `McpToolResponse` and parse Admin API criteria with `RequestCriteriaBuilder::fromArray()` can wrap only that call, catch `ShopwareHttpException`, and return `$this->invalidCriteriaResult($e)`. A `SearchRequestException` is rendered as `Invalid criteria: ` followed by every rejected element's JSON pointer and message. Other exceptions, such as an unknown association, keep their own message. The error carries the code `invalid_arguments`. Keep the actual search outside the `try`, so that real DAL failures are still logged. Let unexpected exceptions propagate so that they are logged.
+**Return the reason for rejecting invalid input.** Since 6.7.18.0, Shopware maps an exception that escapes `__invoke()` to a coded tool error. DAL write errors get a code such as `validation_failed` or `required_field_missing`, with the `pointer` and `recordIndex` where known. Any other unexpected exception becomes `internal_error` with a fixed message, and the cause goes to the `mcp` log channel only. With `internal_error`, the agent still has nothing to correct on its retry. Don't put the message of an exception you don't know into `errorResult()`, because a database message can name tables, columns, and values. To send a message of your own, throw a `ToolCallException` of the MCP SDK, which reaches the client unchanged. Catch the exceptions you expect and return a message that names the rejected part. Tools that extend `McpToolResponse` and parse Admin API criteria with `RequestCriteriaBuilder::fromArray()` can wrap only that call, catch `ShopwareHttpException`, and return `$this->invalidCriteriaResult($e)`. A `SearchRequestException` is rendered as `Invalid criteria: ` followed by every rejected element's JSON pointer and message. Other exceptions, such as an unknown association, keep their own message. The error carries the code `invalid_arguments`. Keep the actual search outside the `try`, so that real DAL failures are still logged. Let unexpected exceptions propagate so that they are logged.
 
 **Test descriptions with an LLM, not just a code reviewer.** A description that reads well to a developer can route badly. Run a small fixture set through the agent you target (Claude, GPT-4o) and compare expected versus selected tool. The cost of a routing failure is that the user does not get the tool they wanted; the cost of running the evaluation is a few hundred tokens.
 
@@ -146,6 +163,12 @@ When a tool fails, the error message is the agent's only signal for recovery. Ma
 **Bad:** `"Error: not found"`
 
 **Good:** `"Order not found. Verify the order number with shopware-entity-search on the 'order' entity, or provide an orderId (UUID) instead."`
+
+### Give stuck agents a way to report
+
+Since 6.7.18.0, the Admin API endpoint offers `shopware-mcp-feedback` in the discovery group. Its description tells the agent to call it when it is stuck: an error it cannot resolve, a loop without progress, no fitting tool, or an unclear tool description. The tool sends nothing. It removes IDs, emails, URLs, hosts, IP addresses, and long numbers from the report, and returns the report with a prefilled issue link to [shopware/shopware-mcp-feedback](https://github.com/shopware/shopware-mcp-feedback). The user reviews it and submits it with their own GitHub account.
+
+The tool follows the allowlist, so add it to the allowlist of integrations that should be able to use it. Set `shopware.mcp.feedback_tool_enabled` to `false` to remove it. See [shopware-mcp-feedback](./tools-reference.md#shopware-mcp-feedback).
 
 ## Resources
 
@@ -203,9 +226,9 @@ The tool descriptions (in `#[McpTool(description: '...')]`) explain what each to
 
 ```text
 ### Ship an order
-1. shopware://state-machines resource to confirm "ship" is a valid delivery action
-2. shopware-order-state with orderNumber and deliveryAction: "ship", dryRun=true to preview
-3. shopware-order-state with dryRun=false to execute
+1. shopware-entity-search on "order_delivery" with a filter on order.orderNumber to get the delivery id
+2. shopware-state-transition with transitions [{"entity": "order_delivery", "id": "<delivery-uuid>", "action": "ship"}], dryRun=true to preview the current state and the available transitions
+3. shopware-state-transition with the same transitions and dryRun=false to execute
 ```
 
 Agents follow step-by-step recipes better than they infer multi-step plans from individual tool docs.
@@ -227,11 +250,11 @@ Resources are easy to overlook. Explicitly tell the agent which resources exist 
 
 Every tool should check ACL permissions before performing any action. Do not rely on the database layer to reject unauthorized writes; by then, the agent has already spent tokens constructing the payload.
 
-Return a clear error when permissions are missing: `"Missing privilege: order:read"`.
+Since 6.7.18.0, Shopware does this for you on the Admin API endpoint: it checks the privileges a tool declares before the tool runs. Declare them with `#[McpToolRequires]`, see below. A call that lacks one fails with the code `missing_privilege`, a message such as `"Missing privilege: order:read"`, and the missing privileges in `details.privileges`. Call `$this->requirePrivilegeResult($context, '...')` only for a privilege the attribute cannot express, and don't check a declared privilege again.
 
 ### Declare required privileges
 
-Annotate your tool class with `#[McpToolRequires]` so operators can configure ACL roles correctly before hitting a runtime error:
+Annotate your tool class with `#[McpToolRequires]`. Shopware enforces the declaration, and operators see it in the Admin UI coverage warnings and in `bin/console debug:mcp`, so they can configure ACL roles before hitting a runtime error:
 
 ```php
 // Static privilege
@@ -239,15 +262,28 @@ Annotate your tool class with `#[McpToolRequires]` so operators can configure AC
 
 // Dynamic privilege (entity name comes from a runtime parameter)
 #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
+
+// Needed only when the argument is set
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+
+// Needed only when the argument has this value
+#[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
+
+// Not needed for a dry run
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
 ```
 
-This is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output, but does not add a new enforcement layer. You still must call `$this->requirePrivilegeResult($context, '...')` inside `__invoke()` for actual runtime enforcement.
+A call needs every declaration that applies. Because the check is enforced, a privilege that is declared but not needed blocks the call, so make conditional privileges conditional. The attribute also has `recordsArgument`, `modeArgument`, `operationsArgument`, and `entityKey` for privileges that depend on the records of a write. See [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges) and the [ADR on conditional privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
+
+For app tools, Shopware checks every privilege in `<required-privileges>` of the tool's `mcp.xml` before it calls the app.
 
 Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead. The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither, see [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges).
 
 ### Declare tool annotations
 
 Since 6.7.17.0, core tools send the tool annotations of the MCP specification. Declare them for your tools with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. Clients that honor them may run read tools without asking the user, and ask before destructive ones. See [Tool annotations](./tools-reference.md#tool-annotations).
+
+Keep the annotations consistent with the declared privileges. A tool that declares only `:read` privileges should set `readOnlyHint: true`, and a tool with `readOnlyHint: true` must not declare a write privilege. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` reports both cases. It runs for core only until 6.8.0, so add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the PHPStan `rules` of your extension to use it now. App tools declare the hints with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`.
 
 ### Be aware of prompt injection via tool results
 
@@ -273,10 +309,10 @@ For example, a merchant plugin's order summary tool can load an order with custo
 
 Provide discovery mechanisms so the agent does not need to guess valid input values:
 
-- `shopware-entity-schema` for field names and types
+- `shopware-entity-schema` for field names and types, and since 6.7.18.0 for field descriptions, allowed values, and the fields required on create
 - `shopware://entities` for valid entity names
 - `shopware://business-events` for valid event names
-- `shopware://state-machines` for valid state transition actions
+- `shopware://state-machines` for valid state transition actions, and a `shopware-state-transition` dry run for the transitions available to a specific record
 - `shopware://sales-channels` for sales channel IDs
 
 An agent that can discover valid inputs makes fewer errors than one that relies on training data.

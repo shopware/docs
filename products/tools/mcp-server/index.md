@@ -50,11 +50,11 @@ With MCP, agents can:
 
 The Shopware MCP Server exposes three types of capabilities that AI agents can discover and use:
 
-| Capability    | Purpose                                                                                                       | Examples                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tools**     | Allow agents to perform actions and operations within Shopware                                                | Product search, entity retrieval, entity creation and updates, order state changes, media uploads, system configuration updates, checkout-related operations |
-| **Resources** | Provide structured reference information that helps agents understand the Shopware environment and data model | Entity definitions, sales channels, currencies, languages, state machines, business events, extensions                                                       |
-| **Prompts**   | Provide domain-specific guidance and context for AI agents                                                    | Shopware context, query patterns, data model guidance, best practices                                                                                        |
+| Capability    | Purpose                                                                                                       | Examples                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tools**     | Allow agents to perform actions and operations within Shopware                                                | Product search, entity retrieval, entity creation and updates, bulk writes, state transitions of orders, payments, and deliveries, media uploads, system configuration updates, checkout-related operations |
+| **Resources** | Provide structured reference information that helps agents understand the Shopware environment and data model | Entity definitions, sales channels, currencies, languages, state machines, business events, extensions                                                                                                      |
+| **Prompts**   | Provide domain-specific guidance and context for AI agents                                                    | Shopware context, query patterns, data model guidance, best practices                                                                                                                                       |
 
 :::info
 
@@ -72,7 +72,7 @@ Shopware MCP is designed with security and governance in mind.
 
 Every MCP request is validated against Shopware permissions.
 
-- ACL checks are enforced on every call
+- ACL checks are enforced on every call, and since Shopware 6.7.18.0, the privileges a tool declares are checked before it runs
 - Agents only see the capabilities they are allowed to use
 - Permissions are separated from capability visibility
 
@@ -163,11 +163,12 @@ Progressive tool discovery and the removal of the `MCP_SERVER` feature flag in S
 Connect-time toolset selection and `symfony/mcp-bundle` 0.13 in Shopware 6.7.15.0
 Explicit MCP allowlists for integrations and non-admin users, `structuredContent` in tool results, and `symfony/mcp-bundle` 0.14 in Shopware 6.7.16.0
 OAuth login for MCP clients, tool results in the format of the negotiated protocol revision, the optional stateless 2026-07-28 revision, tool annotations, and `symfony/mcp-bundle` 0.15 in Shopware 6.7.17.0
+The stateless 2026-07-28 revision by default, enforced tool privileges, error codes with field pointers, and the bulk write, state transition, and feedback tools in Shopware 6.7.18.0
 Based on the MCP specification
 Available through the `/api/_mcp` and `/store-api/_mcp` endpoints
 :::
 
-As the feature evolves, APIs, capabilities, and extension points may change based on community and partner feedback.
+As the feature evolves, APIs, capabilities, and extension points may change based on community and partner feedback. For what changed in each version and what to check after an update, see the [Upgrade notes](./upgrade-notes.md).
 
 ## Summary
 

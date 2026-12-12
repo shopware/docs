@@ -20,7 +20,7 @@ These clients get the MCP format:
 
 - **Text blocks:** The first text block is the result data as plain JSON, or the error message for a failed call. The summary, if the tool sends one, and the metadata (`{"_meta": …}`) follow as text blocks of their own. A failed call sends its details (`{"details": …}`) after the message.
 - **`structuredContent`** holds the data, so clients don't need to parse JSON out of the text. When the result has metadata for the model, such as `dryRun`, `total`, or a summary, `structuredContent` carries it under the reserved key `_meta`: next to the keys of an object, or as `{"result": …, "_meta": …}` for a list or a scalar, on every revision. Without such metadata, a list or a scalar is wrapped as `{"result": …}` on 2025-06-18 and 2025-11-25, which only allow an object. On 2026-07-28, it is sent as is, without the wrapper. A tool that declares an `outputSchema` gets exactly its data in `structuredContent`.
-- **`isError`** is `true` for a failed call. `structuredContent.error` then has `code`, `message`, and, if present, `details`.
+- **`isError`** is `true` for a failed call. `structuredContent.error` then has `code` and `message`. Since 6.7.18.0, it also has `pointer` and `recordIndex` when the failure is tied to a field or a record, see [Error codes](#error-codes). `details` is left out when empty.
 - **`_meta`** holds every metadata key with the prefix `shopware/`, such as `_meta["shopware/total"]`, and `_meta["shopware/generatedAt"]` with the time the result was created.
 
 ```json
@@ -39,9 +39,12 @@ A failed call:
 
 ```json
 {
-  "content": [{"type": "text", "text": "Missing privilege: order:read"}],
+  "content": [
+    {"type": "text", "text": "Missing privilege: order:read"},
+    {"type": "text", "text": "{\"details\":{\"privileges\":[\"order:read\"]}}"}
+  ],
   "isError": true,
-  "structuredContent": {"error": {"code": "missing_privilege", "message": "Missing privilege: order:read"}},
+  "structuredContent": {"error": {"code": "missing_privilege", "message": "Missing privilege: order:read", "details": {"privileges": ["order:read"]}}},
   "_meta": {"shopware/generatedAt": "2026-12-01T10:00:00+00:00"}
 }
 ```
@@ -60,11 +63,57 @@ These clients get the legacy envelope as the only text block, unchanged. They al
 {"success": false, "error": "Human-readable message telling the agent what to do next", "code": "tool_error"}
 ```
 
+Since 6.7.18.0, a failure envelope also carries `pointer`, `recordIndex`, and `details` when they are set, with the same meaning as in `structuredContent.error`:
+
+```json
+{"success": false, "error": "record 1, /name: This value should not be blank.", "code": "required_field_missing", "pointer": "/name", "recordIndex": 1}
+```
+
 The `_meta` field is optional and used for pagination context, dry-run status, and sales channel scope. The envelope is deprecated as a wire format. It is kept for these clients and is not removed in 6.8.0.
 
 ### Error codes
 
-The error `code` is stable and one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`. It is in `structuredContent.error.code`, and in the `code` of the legacy envelope.
+The error `code` is stable, so clients match on it; the message can change. It is in `structuredContent.error.code`, and in the `code` of the legacy envelope.
+
+| Code                     | Meaning                                                                                                                                                                                 | `pointer`  | `recordIndex` |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- |
+| `tool_error`             | Generic failure of a tool, with its message. For a Shopware exception with a client status code, `details.errorCode` holds its error code.                                              | no         | no            |
+| `invalid_arguments`      | The arguments of the call are wrong: malformed JSON, an unknown entity, or invalid criteria. For an unknown entity, `details.suggestion` names the entity the caller most likely meant. | no         | no            |
+| `not_found`              | A record, such as an order to read or the rows to delete, does not exist.                                                                                                               | no         | no            |
+| `missing_privilege`      | The caller lacks a privilege. The message lists it, and `details.privileges` when the privileges are known.                                                                             | no         | no            |
+| `validation_failed`      | A value violates a constraint of the field, for example a wrong type, or the DAL rejects the field.                                                                                     | yes        | yes           |
+| `required_field_missing` | A required field is missing or blank.                                                                                                                                                   | yes        | yes           |
+| `unknown_field`          | The payload has a key the entity does not have. `details.suggestion` names the closest writable field when there is one.                                                                | yes        | yes           |
+| `read_only_field`        | The payload sets a field that cannot be written. `details.reason` is `write_protected`, `computed`, `runtime`, or `timestamp`.                                                          | yes        | yes           |
+| `reference_not_found`    | A field references a record that does not exist.                                                                                                                                        | yes        | no            |
+| `duplicate_value`        | A value that has to be unique exists already.                                                                                                                                           | when known | no            |
+| `delete_restricted`      | The record cannot be deleted because other records use it. `details.usages` lists them when the DAL knows them.                                                                         | no         | no            |
+| `write_failed`           | A write failed for several reasons at once, or for a database constraint of no known kind.                                                                                              | no         | no            |
+| `internal_error`         | An unexpected exception. The message names no cause; the exception is in the server log.                                                                                                | no         | no            |
+| `app_error`              | The app behind an app tool answered with a non-2xx status or an empty body, or could not be reached.                                                                                    | no         | no            |
+
+Before 6.7.18.0, the code was one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`.
+
+**Pointer and record index:** `recordIndex` is the position of the record in the payload of the write, starting at 0. A write of one object is a batch of one, so its record index is 0. `pointer` is a JSON pointer into that record, for example `/taxRate`, `/manufacturer/name`, or `/translations/en-GB/name`. The message starts with both, as in `record 1, /name: This value should not be blank.` A failure that the database reports, a missing reference or a duplicate value, names the field but not the record, so `recordIndex` is not set. `shopware-entity-sync` counts the records across all operations of the call and names the operation in `details.operation`.
+
+**Several failures in one write:** A write that fails for several fields or records returns one error with the code `write_failed`. Every failure is listed in `details.violations`, each with its own `code`, `message`, `pointer`, and `recordIndex`, and the scalar entries of its own details, such as `suggestion` or `reason`. At most 50 violations are listed; `details.totalViolations` holds the count when there are more. A single failure is the error itself, without `details.violations`.
+
+```json
+{
+  "error": {
+    "code": "write_failed",
+    "message": "2 errors while writing: 1. record 0, /name: This value should not be blank. 2. record 1, /taxRate: This value should be of type numeric.",
+    "details": {
+      "violations": [
+        {"code": "required_field_missing", "message": "record 0, /name: This value should not be blank.", "pointer": "/name", "recordIndex": 0},
+        {"code": "validation_failed", "message": "record 1, /taxRate: This value should be of type numeric.", "pointer": "/taxRate", "recordIndex": 1}
+      ]
+    }
+  }
+}
+```
+
+**What never reaches the client:** The message of a database exception names tables, columns, and values, so it is never sent. A database constraint is described by its kind, for example `duplicate_value` with `A record with the same value already exists.` Since 6.7.18.0, an exception that a tool does not handle no longer ends as a JSON-RPC `-32603` error. It becomes a failed tool result with a code: `internal_error` with the message `The tool failed unexpectedly. The cause is in the server log, not in this message.` for an exception of no known kind. The exception is logged on the `mcp` log channel.
 
 `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-entity-upsert`, `shopware-entity-delete`, and `shopware-theme-config` describe each parameter in their `inputSchema`. Parameters that take a JSON-encoded string, such as `criteria` or `aggregations`, state whether an object or an array is expected and include an example.
 
@@ -76,17 +125,30 @@ Invalid criteria: /aggregations/0/avg/field: The aggregation should contain a "f
 
 Correct the named element and call the tool again.
 
+Since 6.7.18.0, the `shopware-entity-*` tools answer an unknown entity name with the entity the caller most likely meant, for example `Entity "manufacturer" not found. Did you mean "product_manufacturer"? Use the shopware://entities resource for available entity names.`, and the same name in `details.suggestion`.
+
 ::: info Before Shopware 6.7.17.0
-The format depended on the `v6.8.0.0` feature flag, not on the protocol revision. Every client got the legacy envelope as the first text block. Since 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the feature flag switched the text to the plain data. See [Upgrading to 6.7.17.0](./configuration.md#upgrading-to-shopware-6-7-17-0).
+The format depended on the `v6.8.0.0` feature flag, not on the protocol revision. Every client got the legacy envelope as the first text block. Since 6.7.16.0, clients on 2025-06-18 and later also got `structuredContent`, and only the feature flag switched the text to the plain data. See [Upgrading to 6.7.17.0](./upgrade-notes.md#upgrading-to-shopware-6-7-17-0).
 :::
 
 ## Discovery tools
 
-With core alone, a fresh MCP session advertises only the three discovery tools below; every other core tool becomes visible when its toolset is enabled for the session. The `discovery` group is reserved for these three tools. Starting with Shopware 6.7.16.0, a plugin or bundle tool that declares `#[McpToolGroup('discovery')]` is moved to the `other` toolset. It stays callable and can be enabled, but it is not advertised from the start. To show tools on the first `tools/list`, connect with [`?toolsets=<group>`](./getting-started.md#select-toolsets-when-connecting). See [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).
+With core alone, the first `tools/list` advertises only the discovery tools below. Every other core tool becomes visible when its toolset is enabled for the session or named in [`?toolsets=`](./getting-started.md#select-toolsets-when-connecting). Which discovery tools are advertised depends on the protocol revision:
+
+- **Handshake revisions up to 2025-11-25:** `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`.
+- **Stateless 2026-07-28 revision:** only `shopware-tool-search`. Toolsets are chosen with `?toolsets=` on this revision.
+
+On `/api/_mcp`, `shopware-mcp-feedback` is advertised next to them on both revisions. Unlike the three discovery tools, it follows the effective allowlist, so an integration with an allowlist has to add it.
+
+Since 6.7.18.0, `/api/_mcp` and `/store-api/_mcp` serve the stateless revision by default, next to the handshake revisions, and a client that speaks both picks the stateless one. A tool that is not advertised can still be called by name, but a client that calls only advertised tools cannot reach it. Connect such a client with `?toolsets=`, for example `?toolsets=entity,state`, or `?toolsets=all` for the whole allowed catalogue. See [Protocol revisions](./configuration.md#protocol-revisions) to keep an endpoint on the handshake revisions.
+
+Since 6.7.18.0, `tools/list` returns the tools sorted by name, byte-wise, on every protocol revision. Look tools up by name; do not rely on the position of a tool. `prompts/list` and `resources/list` keep their order.
+
+The `discovery` group is reserved for these tools. Starting with Shopware 6.7.16.0, a plugin or bundle tool that declares `#[McpToolGroup('discovery')]` is moved to the `other` toolset. It stays callable and can be enabled, but it is not advertised from the start. To show tools on the first `tools/list`, connect with [`?toolsets=<group>`](./getting-started.md#select-toolsets-when-connecting). See [Assign a tool group](../../../guides/plugins/plugins/mcp-server.md#step-2-assign-a-tool-group).
 
 ### shopware-tool-search
 
-Search the tool catalogue using a free-text query. The search covers every registered tool, including tools that are not currently advertised, and drops everything the effective allowlist does not permit.
+Search the tool catalogue using a free-text query. The search covers every registered tool, including tools that are not currently advertised, and drops everything the effective allowlist does not permit. Deprecated tools, such as `shopware-order-state`, are never returned.
 
 | Name         | Type   | Required | Default | Description                                              |
 | ------------ | ------ | -------- | ------- | -------------------------------------------------------- |
@@ -117,22 +179,44 @@ Enable one toolset per call. There is no counterpart for disabling a toolset, an
 
 The response sets `_meta.listChanged` to `true` and Shopware emits `notifications/tools/list_changed`. Clients that do not refresh automatically must request `tools/list` again. Enabling a toolset does not grant permission to call its tools; the effective MCP allowlist remains the security boundary.
 
-For clients that never refresh `tools/list`, name the toolsets in the connection URL instead, for example `/api/_mcp?toolsets=entity,order`. See [Select toolsets when connecting](./getting-started.md#select-toolsets-when-connecting).
+For clients that never refresh `tools/list`, name the toolsets in the connection URL instead, for example `/api/_mcp?toolsets=entity,state`. See [Select toolsets when connecting](./getting-started.md#select-toolsets-when-connecting).
+
+### shopware-mcp-feedback
+
+Since 6.7.18.0, `/api/_mcp` has a tool that an agent calls when it is stuck: a tool returned an error it could not resolve, it called the same tools in a loop, no tool fits the task, a tool description was unclear, or the user asks to send feedback.
+
+The tool sends nothing. It removes ids, emails, URLs, hosts, IP addresses, tokens, and long numbers from the report, and returns the report with a prefilled link to a new issue in [shopware/shopware-mcp-feedback](https://github.com/shopware/shopware-mcp-feedback). The agent shows both to the user, who reviews the report and submits it with their own GitHub account.
+
+| Name       | Type   | Required | Default | Description                                                                                                                                                                                             |
+| ---------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category` | string | yes      | —       | `error`, `loop`, `missing_capability`, `unclear_tool`, or `other`                                                                                                                                       |
+| `goal`     | string | yes      | —       | What the agent tried to do, up to 500 characters                                                                                                                                                        |
+| `steps`    | array  | no       | `[]`    | Up to 20 entries of `{tool, outcome}`, outcome up to 200 characters. Further entries are dropped                                                                                                        |
+| `errors`   | array  | no       | `[]`    | Up to 10 entries of `{code, message, tool?, parameters?}`. `parameters` holds parameter names only; values are never kept and are removed from the message as `[redacted]`. Further entries are dropped |
+| `expected` | string | no       | `''`    | What the agent expected, up to 500 characters                                                                                                                                                           |
+| `actual`   | string | no       | `''`    | What happened instead, up to 500 characters                                                                                                                                                             |
+
+The tools named in `steps` and `errors` have to be tools the caller can use; otherwise the call fails with `invalid_arguments`. Describe a missing tool in `expected` instead.
+
+The result holds `report`, `issueUrl`, and `issueUrlTruncated`. `report` repeats the scrubbed fields and adds `environment`: the Shopware version, the protocol revision, the client name and version, the toolsets, and the plugins and apps that own the tools named in the report. It never contains the shop URL, the caller, or ids. The link is shortened to 6,000 characters, then `issueUrlTruncated` is `true`; the result always has the full report.
+
+**ACL:** None. The tool reads no shop data. Set `shopware.mcp.feedback_tool_enabled` to `false` to remove it, see [Configuration](./configuration.md#shopware-mcp-configuration).
 
 ## Toolsets
 
 Every tool belongs to exactly one group, and every group except `discovery` becomes a toolset that a client can enable. Core ships these toolsets:
 
-| Toolset         | Title               | Tools                                                                                                                                                       |
-| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`        | Entity tools        | `shopware-entity-schema`, `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-entity-upsert`, `shopware-entity-delete` |
-| `system-config` | System config tools | `shopware-system-config-read`, `shopware-system-config-write`                                                                                               |
-| `media`         | Media tools         | `shopware-media-upload`                                                                                                                                     |
-| `order`         | Order tools         | `shopware-order-state`                                                                                                                                      |
-| `theme`         | Theme tools         | `shopware-theme-config` (Storefront bundle)                                                                                                                 |
-| `store-api`     | Store api tools     | `shopware-store-api-context` — [Store API endpoint](./store-api.md) only                                                                                    |
+| Toolset         | Title               | Tools                                                                                                                                                                               |
+| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`        | Entity tools        | `shopware-entity-schema`, `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-entity-upsert`, `shopware-entity-delete`, `shopware-entity-sync` |
+| `system-config` | System config tools | `shopware-system-config-read`, `shopware-system-config-write`                                                                                                                       |
+| `media`         | Media tools         | `shopware-media-upload`                                                                                                                                                             |
+| `state`         | State tools         | `shopware-state-transition`                                                                                                                                                         |
+| `order`         | Order tools         | `shopware-order-state` (deprecated, use the `state` toolset)                                                                                                                        |
+| `theme`         | Theme tools         | `shopware-theme-config` (Storefront bundle)                                                                                                                                         |
+| `store-api`     | Store api tools     | `shopware-store-api-context` — [Store API endpoint](./store-api.md) only                                                                                                            |
 
-The `discovery` group holds `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`. It is always advertised and never appears in `shopware-toolsets-list`, so it cannot be enabled or disabled. No other tool can join this group.
+The `discovery` group holds `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`, and on `/api/_mcp` `shopware-mcp-feedback`. It is always advertised and never appears in `shopware-toolsets-list`, so it cannot be enabled or disabled. No other tool can join this group.
 
 Titles are generated from the group name: `#[McpToolGroup('swag-my-plugin')]` produces the title "Swag my plugin tools". Extensions cannot override the generated title, so choose the group name accordingly.
 
@@ -161,29 +245,37 @@ The read works on any later request of that caller, with or without an MCP sessi
 The link stops working after one hour, but the stored row stays in the database until it is cleaned up. Stored results are deleted when the client ends its session with `DELETE`, and otherwise by the hourly `mcp_tool_result_cache.cleanup` scheduled task after `shopware.mcp.tool_result_cache_ttl` seconds, 24 hours by default. The setting only controls how long the data is kept, not how long the link works. See [Configuration](./configuration.md#shopware-mcp-configuration).
 
 ::: info Before Shopware 6.7.17.0
-Only results built with `McpToolResponse::success()` were stored, and app tool results were never stored. Before 6.7.16.0, links were bound to the MCP session and did not expire, results were only removed when the session ended, and the Store API endpoint could not read its links back. See [Upgrading to 6.7.16.0](./configuration.md#upgrading-to-shopware-6-7-16-0).
+Only results built with `McpToolResponse::success()` were stored, and app tool results were never stored. Before 6.7.16.0, links were bound to the MCP session and did not expire, results were only removed when the session ended, and the Store API endpoint could not read its links back. See [Upgrading to 6.7.16.0](./upgrade-notes.md#upgrading-to-shopware-6-7-16-0).
 :::
 
 ## Dry-run behavior
 
-All write tools default to `dryRun=true`. In dry-run mode:
+All write tools except `shopware-media-upload` default to `dryRun=true`. Pass `dryRun=false` explicitly to commit the change.
 
-- Changes are validated and previewed but **not persisted**
-- A database transaction is opened, the operation runs, then the transaction is rolled back
-- Flow Builder actions are suppressed (`SKIP_TRIGGER_FLOW`)
-- The response shows what would have happened
+`shopware-entity-upsert`, `shopware-entity-delete`, and `shopware-entity-sync` run the write in a database transaction and roll it back. A plugin tool that uses the dry-run helpers of `McpToolResponse` behaves the same. In such a dry run:
 
-Pass `dryRun=false` explicitly to commit the change.
+- Changes are validated and previewed but **not persisted**. The response shows what would have happened, for example whether each record would be inserted, updated, or deleted.
+- A failing dry run returns the same error, with the same code and pointer, as the real write.
+- Flow Builder actions are suppressed (`SKIP_TRIGGER_FLOW`).
+- Since 6.7.18.0, the context carries `Context::DRY_RUN`, and the dry run has no side effects outside the database: no written events are dispatched, so nothing is indexed and no cache is invalidated; webhooks of apps and users are neither delivered nor queued; new messages on the message bus are dropped; and `MailSender` sends no mail.
+
+A plugin that reacts to a write in another way, for example by calling an external system from a listener of `EntityWriteEvent`, can still do so during a dry run. Such code has to check `$context->hasState(Context::DRY_RUN)`.
+
+`shopware-entity-sync` runs the whole batch in one transaction and rolls it back, also when the last operation fails. References between the operations of the batch are resolved in the dry run.
+
+`shopware-state-transition` and `shopware-order-state` open no transaction in a dry run. They only read the current state and the available transitions of each record.
 
 ## Tool annotations
 
 Since Shopware 6.7.17.0, the core tools on both endpoints send the tool annotations of the MCP specification in `tools/list` and in `shopware-tool-search` results. MCP clients use them to decide when to ask the user before a call:
 
-- **`readOnlyHint: true`:** `shopware-tool-search`, `shopware-toolsets-list`, `shopware-entity-schema`, `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-system-config-read`, and `shopware-store-api-context`.
-- **`destructiveHint: true`:** `shopware-entity-upsert`, `shopware-entity-delete`, `shopware-system-config-write`, `shopware-order-state`, `shopware-media-upload`, and `shopware-theme-config`.
+- **`readOnlyHint: true`:** `shopware-tool-search`, `shopware-toolsets-list`, `shopware-entity-schema`, `shopware-entity-search`, `shopware-entity-read`, `shopware-entity-aggregate`, `shopware-system-config-read`, `shopware-store-api-context`, and `shopware-mcp-feedback`. `shopware-mcp-feedback` also sends `openWorldHint: true`.
+- **`destructiveHint: true`:** `shopware-entity-upsert`, `shopware-entity-delete`, `shopware-entity-sync`, `shopware-system-config-write`, `shopware-state-transition`, `shopware-order-state`, `shopware-media-upload`, and `shopware-theme-config`.
 - **Neither:** `shopware-toolset-enable`, which only changes the tool list of the session.
 
 Clients that honor the hints may run the read tools without asking, and ask before the destructive tools. `shopware-theme-config` is marked destructive for both of its actions. Plugin and bundle tools declare the same hints with the `annotations` argument of `#[McpTool]`, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
+
+Since 6.7.18.0, app tools send `readOnlyHint` and `destructiveHint` from the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`. An app tool without these attributes sends no hint. See [MCP tools for apps](../../../guides/plugins/apps/mcp-server.md).
 
 ## Tool dependency graph
 
@@ -195,6 +287,7 @@ When you enable a tool in the integration's tool allowlist, its declared depende
 | `shopware-entity-search`       | `shopware-entity-schema`      |
 | `shopware-entity-aggregate`    | `shopware-entity-schema`      |
 | `shopware-entity-upsert`       | `shopware-entity-schema`      |
+| `shopware-entity-sync`         | `shopware-entity-schema`      |
 | `shopware-entity-delete`       | `shopware-entity-search`      |
 | `shopware-system-config-write` | `shopware-system-config-read` |
 
@@ -202,15 +295,20 @@ When you enable a tool in the integration's tool allowlist, its declared depende
 
 The entity tools below belong to the `entity` toolset, `shopware-system-config-read` to `system-config`. Enable the toolset before calling them.
 
+The **ACL** line of each tool names the privileges a call needs. Since 6.7.18.0, Shopware checks them on `/api/_mcp` before the tool runs, for core, plugin, and app tools alike. A call that lacks one fails with `missing_privilege`, and `details.privileges` lists the missing privileges.
+
+Since 6.7.18.0, `shopware-entity-search`, `shopware-entity-read`, and `shopware-entity-aggregate` read with DAL inheritance on `/api/_mcp`. A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted, and aggregated with the value of its parent. There is no parameter to turn this off, and writes are unchanged.
+
 ### shopware-entity-schema
 
 Get the field and association schema of any Shopware entity. Use this first to discover field names and types before building search criteria.
 
 **Parameters:**
 
-| Name     | Type   | Required | Description                                        |
-| -------- | ------ | -------- | -------------------------------------------------- |
-| `entity` | string | yes      | Entity name (e.g., `product`, `order`, `customer`) |
+| Name                  | Type   | Required | Default | Description                                                                                                          |
+| --------------------- | ------ | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `entity`              | string | yes      | —       | Entity name (e.g., `product`, `order`, `customer`)                                                                   |
+| `includeStoredValues` | bool   | no       | `false` | For fields with a non-strict list of allowed values, add the values stored in the database that are not in that list |
 
 **Example:**
 
@@ -220,13 +318,31 @@ Get the field and association schema of any Shopware entity. Use this first to d
 
 The response contains `entity`, `fields` with `name`, `type`, and `required`, and `associations` with `name`, `type`, and `entity`. For a many-to-many association, `entity` is the target entity, such as `category`. Starting with Shopware 6.7.16.0, `mappingEntity` names the mapping entity, such as `product_category`, which `shopware-entity-delete` uses to remove a link. Before 6.7.16.0, `entity` named the mapping entity for many-to-many associations.
 
-**ACL:** None (schema introspection only).
+Since 6.7.18.0, a field has these keys as well, each only when it applies:
+
+- `description`: the description of the field. Associations get it too.
+- `readOnly: true`: the DAL fills the field itself, such as `createdAt`, `updatedAt`, or a computed or runtime field, or the field is write-protected for the `user` scope.
+- `maxLength`: the maximum length of a string field.
+- `requiredOnCreate: true`: the field is required and has no default, so a create has to set it.
+- `allowedValues` and `strict`: the values the field accepts. With `strict: false`, the write layer does not reject other values, so extensions may store their own, such as for `category.type`.
+- `storedValues`: with `includeStoredValues: true`, the values stored in the database that are not in `allowedValues`, at most 50.
+- `inheritable: true`: a variant can hold the parent's value, and reads return that inherited value. Associations get it too.
+
+Translated fields take these keys from the translation definition. For example, the `type` field of `category`:
+
+```json
+{"name": "type", "type": "string", "required": true, "description": "Type of categories like `page`, `folder`, `link`.", "allowedValues": ["page", "link", "folder"], "strict": false}
+```
+
+For the full Admin API schema of an entity, read the resource template `shopware://openapi/admin/entity/{entity}`, see [Resources](#resources).
+
+**ACL:** None. Since 6.7.18.0, `{entity}:read` when `includeStoredValues` is `true`.
 
 ### shopware-entity-search
 
 Search, list, and page through records of any entity type, such as orders, products, customers, or categories, using Admin API criteria. Returns entity rows with pagination metadata. Use `criteria.sort` for requests such as "the last 10 orders". Does **not** return aggregation results; use `shopware-entity-aggregate` for counts, averages, and other metrics.
 
-**Response optimization:** When no `includes` are specified in the criteria, responses are automatically trimmed to scalar fields and explicitly requested associations. This strips thumbnails, extensions, and translated duplicates, keeping responses well within the 100 KB limit.
+**Response optimization:** When no `includes` are specified in the criteria, responses are automatically trimmed to scalar fields and explicitly requested associations. This strips thumbnails, extensions, and translated duplicates, keeping responses well within the 100 KB limit. Since 6.7.18.0, when the criteria have `includes` for an entity, the `translated` block of that entity keeps only the translated fields listed there, and is left out when none are listed.
 
 **Parameters:**
 
@@ -294,11 +410,13 @@ Read a single entity by its UUID. Use when you already have an entity ID; for se
 
 **Parameters:**
 
-| Name       | Type   | Required | Description                    |
-| ---------- | ------ | -------- | ------------------------------ |
-| `entity`   | string | yes      | Entity name                    |
-| `id`       | string | yes      | Entity UUID                    |
-| `criteria` | string | no       | JSON criteria for associations |
+| Name       | Type   | Required | Description                                   |
+| ---------- | ------ | -------- | --------------------------------------------- |
+| `entity`   | string | yes      | Entity name                                   |
+| `id`       | string | yes      | Entity UUID                                   |
+| `criteria` | string | no       | JSON criteria for associations and `includes` |
+
+`includes` narrow the `translated` block the same way as in `shopware-entity-search`.
 
 **ACL:** `{entity}:read`
 
@@ -319,25 +437,55 @@ Read system configuration values. Pass a domain prefix to retrieve all keys unde
 
 Most write tools default to `dryRun=true`. Always preview before committing. `shopware-media-upload` is the exception — it performs the upload immediately and has no dry-run mode.
 
-These tools are spread across the `entity`, `system-config`, `order`, and `media` toolsets. Enable the toolset before calling them.
+These tools are spread across the `entity`, `system-config`, `state`, `order`, and `media` toolsets. Enable the toolset before calling them.
 
 ### shopware-entity-upsert
 
 Create or update entity data. Use `shopware-entity-schema` to discover required fields first.
 
-ACL is checked per item: payloads **without** an `id` require `{entity}:create`; payloads **with** an `id` require `{entity}:update`. An integration with only one privilege can use the tool for that subset.
-
 **Parameters:**
 
-| Name      | Type   | Required | Default | Description                                                                   |
-| --------- | ------ | -------- | ------- | ----------------------------------------------------------------------------- |
-| `entity`  | string | yes      | —       | Entity name                                                                   |
-| `payload` | string | yes      | —       | JSON object or array of objects. Omit `id` to create; include `id` to update. |
-| `dryRun`  | bool   | no       | `true`  | Preview without persisting                                                    |
+| Name      | Type   | Required | Default  | Description                                                                                                       |
+| --------- | ------ | -------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `entity`  | string | yes      | —        | Entity name                                                                                                       |
+| `payload` | string | yes      | —        | JSON object or array of objects. Omit `id` to create; include `id` to update.                                     |
+| `dryRun`  | bool   | no       | `true`   | Preview without persisting                                                                                        |
+| `mode`    | string | no       | `upsert` | `upsert` creates or updates each record. `create` fails if a record exists already, `update` if it does not exist |
+
+**Response:** Each entry contains `entity`, `ids`, and `operation`. Since 6.7.18.0, `operation` is the operation the DAL made for each record: `insert`, `update`, or `delete`. Before, it was `upsert` for every record. A dry run and the real write return the same list, so a dry run shows whether a record would be created or updated. Records are grouped per entity and operation, and side entities, such as translations, carry their own operation.
+
+```json
+{"result": [{"entity": "tax", "ids": ["0190…"], "operation": "insert"}], "_meta": {"dryRun": true}}
+```
+
+**Mode:** Since 6.7.18.0, `mode` makes the call fail instead of silently doing the other operation. With `create`, a record whose id exists already fails; with `update`, a record without an id or whose id does not exist fails. On a mismatch nothing is written, and the call fails with `invalid_arguments`. `details.records` lists every mismatching record with `recordIndex`, `id`, and `problem`:
+
+```json
+{"details": {"records": [{"recordIndex": 1, "id": "<existing id>", "problem": "already exists, mode \"create\" would overwrite it"}]}}
+```
+
+A mapping entity without an `id`, such as `category_tag`, works with `create`, which checks the primary key and names it in `primaryKey`. It cannot use `update`.
+
+**Field check:** Since 6.7.18.0, every key of the payload is checked against the entity definition before the write or the dry run. A key the entity does not have fails the whole call with `unknown_field` and, when a field name is close, `details.suggestion`. Before, the DAL dropped such a key and the tool reported a success. A field that cannot be written fails with `read_only_field` and `details.reason`:
+
+- `write_protected`: the field is write-protected for the `user` scope that the tool writes with.
+- `computed`: the indexer or an external system fills it.
+- `runtime`: an event subscriber fills it when the entity is read.
+- `timestamp`: `updatedAt`, or the `createdAt` of a record that exists already, of a nested record, or of a repeated id in the same write. The `createdAt` of a top-level record that the write creates is accepted.
+
+The check descends into associations and `translations`, and the pointer names the whole path, such as `/manufacturer/nmae` or `/translations/en-GB/nmae`. The content of a JSON field such as `customFields` is not checked. All failures are reported at once in one `write_failed`, see [Error codes](#error-codes).
+
+```json
+{"error": {"code": "unknown_field", "message": "record 0, /manusfacturerId: Unknown field \"manusfacturerId\" on \"product\". Did you mean \"manufacturerId\"?", "pointer": "/manusfacturerId", "recordIndex": 0, "details": {"suggestion": "manufacturerId"}}}
+```
 
 Upsert can only add many-to-many links, such as product categories. A `remove` or `delete` flag inside `categories` is written to the category itself. To remove a link, use `shopware-entity-delete` on the mapping entity.
 
-**ACL:** `{entity}:create` and/or `{entity}:update`
+**ACL:** Depends on `mode`, also for a dry run:
+
+- `upsert`: checked per record. A record without an `id`, with an id that is not a UUID, or with an id that does not exist yet needs `{entity}:create`. A record with an existing id needs `{entity}:update`. An integration with only one privilege can use the tool for that subset.
+- `create`: only `{entity}:create`.
+- `update`: only `{entity}:update`.
 
 ### shopware-entity-delete
 
@@ -353,7 +501,7 @@ Starting with Shopware 6.7.16.0, the tool also removes a many-to-many link witho
 | `ids`    | string | yes      | —       | JSON array of UUIDs, or a comma-separated list. For a mapping entity, a JSON array of objects that name every key field, such as `[{"productId": "…", "categoryId": "…"}]` |
 | `dryRun` | bool   | no       | `true`  | Preview cascade effects                                                                                                                                                    |
 
-Each response entry contains `entity`, `ids`, and `operation`. `operation` is `delete` for deleted rows and `update` for the entities whose links changed. If only some rows don't exist, their keys are listed in `_meta.notFound`. If none exist, the call fails with `Nothing was deleted, none of these rows exist: […]`.
+Each response entry contains `entity`, `ids`, and `operation`. `operation` is `delete` for deleted rows and `update` for the entities whose links changed. Since 6.7.18.0, it is the operation the DAL reports for each record. If only some rows don't exist, their keys are listed in `_meta.notFound`. If none exist, the call fails with `Nothing was deleted, none of these rows exist: […]` and, since 6.7.18.0, the code `not_found`. A record that other records still use fails with `delete_restricted`.
 
 **Example:** Remove a product from a category.
 
@@ -362,6 +510,49 @@ Each response entry contains `entity`, `ids`, and `operation`. `operation` is `d
 ```
 
 **ACL:** `{entity}:delete`, for a mapping entity such as `product_category:delete`
+
+### shopware-entity-sync
+
+Since 6.7.18.0, run many upsert and delete operations, on one or several entities, in one call, the same way as the Admin API sync endpoint (`POST /api/_action/sync`). Use it for imports and bulk changes, and when creates, updates, and deletes on different entities belong to one change, such as replacing the categories of many products. For one or a few records of one entity, `shopware-entity-upsert` and `shopware-entity-delete` are simpler.
+
+**Parameters:**
+
+| Name               | Type   | Required | Default | Description                                                                                                                                                                                                                                             |
+| ------------------ | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operations`       | string | yes      | —       | JSON array of operations in the sync endpoint format: `entity`, `action` (`upsert` or `delete`), `payload`, and an optional `key`. A delete may use `criteria` instead of `payload`, such as `[{"type": "equals", "field": "productId", "value": "…"}]` |
+| `dryRun`           | bool   | no       | `true`  | Run the whole batch in one transaction and roll it back                                                                                                                                                                                                 |
+| `indexingBehavior` | string | no       | `""`    | `""` or `use-queue-indexing`. `disable-indexing` and any other value fail with `invalid_arguments`. A dry run indexes nothing                                                                                                                           |
+| `skipTriggerFlow`  | bool   | no       | `false` | Skip flows, like the `sw-skip-trigger-flow` header. A dry run never triggers flows                                                                                                                                                                      |
+
+In an upsert, include `id` to update a record and omit it to create one. A delete lists the primary keys; for a mapping entity, every key field. Many-to-many links are removed by a delete on the mapping entity, such as `product_category`. Every upsert record is checked for unknown and read-only fields like in `shopware-entity-upsert`. The sync writes with the same scope as the Admin API sync endpoint.
+
+The batch is one transaction, in a dry run and in a real write: when one operation fails, nothing is written.
+
+**Example:** Create a tax, change the stock of a product, and remove the product from a category.
+
+```json
+{
+  "operations": "[{\"key\": \"tax\", \"entity\": \"tax\", \"action\": \"upsert\", \"payload\": [{\"id\": \"<tax-id>\", \"name\": \"Sync tax\", \"taxRate\": 7}]}, {\"key\": \"stock\", \"entity\": \"product\", \"action\": \"upsert\", \"payload\": [{\"id\": \"<product-id>\", \"stock\": 42}]}, {\"key\": \"unlink\", \"entity\": \"product_category\", \"action\": \"delete\", \"payload\": [{\"productId\": \"<product-id>\", \"categoryId\": \"<category-id>\"}]}]",
+  "dryRun": true
+}
+```
+
+**Response:** `results` lists `entity`, `ids`, and `operation` (`insert`, `update`, or `delete`) per entity and operation, and `notFound` the deletes of records that do not exist. A dry run and the real write return the same `results`. `_meta` holds `dryRun`, the number of `operations`, `indexingBehavior` (`default` when empty), and `skipTriggerFlow`. The summary counts the records, for example `Dry run, nothing was changed. Would be: 1 inserted, 1 updated, 1 deleted, 0 not found. Call again with dryRun=false to write.`
+
+```json
+{
+  "results": [
+    {"entity": "tax", "ids": ["<tax-id>"], "operation": "insert"},
+    {"entity": "product", "ids": ["<product-id>"], "operation": "update"},
+    {"entity": "product_category", "ids": [{"productId": "<product-id>", "categoryId": "<category-id>"}], "operation": "delete"}
+  ],
+  "notFound": []
+}
+```
+
+**Errors:** `recordIndex` counts the records across all operations of the call, and `details.operation` holds the `key` of the operation. For example, `"stock": "many"` in the second record of the batch fails with `validation_failed`, `pointer` `/stock`, `recordIndex` 1, and the key of that operation. Failures of several operations come as one `write_failed`, with `operation` in each entry of `details.violations`.
+
+**ACL:** Per operation, also for a dry run. A delete needs `{entity}:delete`. An upsert needs `{entity}:create` for a record without an id or with an id that does not exist yet, and `{entity}:update` for a record with an existing id. A privilege that only the DAL checks, such as `category:create` when an upsert of a product creates new categories, fails with `missing_privilege` and `details.privileges` as well.
 
 ### shopware-system-config-write
 
@@ -382,7 +573,46 @@ Update a system configuration value. Shows a before/after diff in dry-run mode.
 
 **ACL:** `system_config:update`
 
+### shopware-state-transition
+
+Since 6.7.18.0, move records through their state machine, for example set an order to paid, cancelled, or shipped, refund or capture a payment, or ship a delivery. The tool works for every entity with a state machine field, and one call can move several records, even of different entities. It is in the `state` toolset. See the `shopware://state-machines` resource for valid states and transitions.
+
+**Parameters:**
+
+| Name          | Type   | Required | Default | Description                                                                                                                                                                                                                                |
+| ------------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `transitions` | string | yes      | —       | One JSON object or an array, applied in the given order, at most 100 per call. Each has `entity`, `id`, `action`, and `stateField`. `stateField` is the property name of the state field and only needed when the entity has more than one |
+| `dryRun`      | bool   | no       | `true`  | Preview without changing anything                                                                                                                                                                                                          |
+
+All transitions are checked first: an unknown entity, an entity without a state machine, or a missing or wrong `stateField` fails the call with `invalid_arguments`, and `details.errors` lists every problem. More than 100 transitions fail with `invalid_arguments` as well. A record that does not exist fails with `not_found`. Nothing is changed in these cases.
+
+**Dry run:** The tool reads the current state and the available transitions of each record and writes nothing. A later transition of the same record and state field gets `actionValid: null`, because it depends on the earlier transitions and is checked when applying.
+
+```json
+{"transitions": [{"index": 0, "entity": "order", "stateField": "stateId", "id": "<order-id>", "from": "open", "action": "cancel", "actionValid": true, "availableTransitions": [{"actionName": "process", "toStateName": "in_progress"}, {"actionName": "cancel", "toStateName": "cancelled"}]}]}
+```
+
+**Commit:** With `dryRun=false`, the first action of every record is checked again. If one is not available, nothing is applied, and the call fails with `invalid_arguments`, `details.currentState`, `details.availableTransitions`, and `details.transitions`. Then the transitions are applied one by one, each in its own database transaction, and the call stops at the first failure. There is no transaction around the batch, because a transition dispatches its events, flows, mails, and webhooks right away. Each entry of the result has a `status`: `applied` with `from` and `to`, `failed` with `from` and `error`, or `notAttempted`.
+
+```json
+{"transitions": [{"index": 0, "entity": "order", "stateField": "stateId", "id": "<order-id>", "action": "cancel", "status": "applied", "from": "open", "to": "cancelled"}]}
+```
+
+When a transition fails, the call is an error. The message names the failed transition and how many were applied before it and kept, and `details.transitions` has the status of each transition.
+
+**Example:** Mark a payment as paid and process the order.
+
+```json
+{"transitions": "[{\"entity\": \"order_transaction\", \"id\": \"<transaction-id>\", \"action\": \"paid\"}, {\"entity\": \"order\", \"id\": \"<order-id>\", \"action\": \"process\"}]", "dryRun": true}
+```
+
+**ACL:** `{entity}:read` for every entity named in `transitions`; outside a dry run, `{entity}:update` for each of them as well.
+
 ### shopware-order-state
+
+::: warning Deprecated
+`shopware-order-state` is deprecated in favor of [`shopware-state-transition`](#shopware-state-transition), which also moves transactions, deliveries, and every other entity with a state machine. The tool will be removed in a future release. `shopware-tool-search` no longer returns it, but it can still be called by name.
+:::
 
 Change the state of an order, its transactions, and/or its deliveries in one call. Provide at least one action parameter. See the `shopware://state-machines` resource for valid actions per state machine.
 
@@ -397,16 +627,14 @@ Change the state of an order, its transactions, and/or its deliveries in one cal
 | `deliveryAction`    | string | no       | —       | Action for all deliveries (e.g., `cancel`, `ship`, `retour`, `reopen`) |
 | `dryRun`            | bool   | no       | `true`  | Preview transitions without executing                                  |
 
+Since 6.7.18.0, the transitions are applied one by one, without a transaction around them. A record that does not offer the action is skipped, and the call stops at the first transition that fails. Transitions applied before it are kept. Each entry of the result has a `status`: `applied`, `skipped`, `failed`, or `notAttempted`. A failed call lists every transition in its `details`.
+
 **ACL:** `order:read` always; `order:update`, `order_transaction:update`, `order_delivery:update` per action on commit.
 
-**Examples:**
+**Example:** Use `shopware-state-transition` for new integrations. With this tool, a delivery is shipped like this:
 
 ```json
 {"orderNumber": "10001", "deliveryAction": "ship", "dryRun": true}
-```
-
-```json
-{"orderNumber": "10001", "orderAction": "cancel", "transactionAction": "refund", "deliveryAction": "cancel", "dryRun": false}
 ```
 
 ### shopware-media-upload
@@ -447,17 +675,20 @@ Read or update the theme configuration for a sales channel. Manages brand colors
 
 Resources are static reference data available via MCP resource URIs. They require no tool call and do not consume tool-call budget.
 
-| URI                           | Description                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `shopware://entities`         | All registered entity names                                                                                  |
-| `shopware://sales-channels`   | All sales channels with IDs, names, types, and domains                                                       |
-| `shopware://currencies`       | All currencies with ISO codes, symbols, and factors                                                          |
-| `shopware://languages`        | All languages with locale codes                                                                              |
-| `shopware://state-machines`   | All state machines with states and valid transitions                                                         |
-| `shopware://business-events`  | All events that can trigger flows                                                                            |
-| `shopware://flow-actions`     | All flow actions available in Flow Builder                                                                   |
-| `shopware://extensions`       | Active plugins and bundles with additional MCP tools, including tool prefix and install command              |
-| `shopware://tool-result/{id}` | Resource template for a stored tool result larger than 100 KB, see [Large tool results](#large-tool-results) |
+| URI                                        | Description                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `shopware://entities`                      | All registered entity names                                                                                  |
+| `shopware://sales-channels`                | All sales channels with IDs, names, types, and domains                                                       |
+| `shopware://currencies`                    | All currencies with ISO codes, symbols, and factors                                                          |
+| `shopware://languages`                     | All languages with locale codes                                                                              |
+| `shopware://state-machines`                | All state machines with states and valid transitions                                                         |
+| `shopware://business-events`               | All events that can trigger flows                                                                            |
+| `shopware://flow-actions`                  | All flow actions available in Flow Builder                                                                   |
+| `shopware://extensions`                    | Active plugins and bundles with additional MCP tools, including tool prefix and install command              |
+| `shopware://tool-result/{id}`              | Resource template for a stored tool result larger than 100 KB, see [Large tool results](#large-tool-results) |
+| `shopware://openapi/admin/entity/{entity}` | Resource template for the Admin API OpenAPI schema of one entity, since 6.7.18.0                             |
+
+`shopware://openapi/admin/entity/{entity}` returns the OpenAPI component schema of the entity, with field types, descriptions, allowed values, read-only fields, and associations. Use it when the compact `shopware-entity-schema` is not enough. The JSON text has `entity`, `api` (`api`), and `schemas`, keyed by schema name, such as `Category`. Translation entities and version entities are not available. An entity the caller may not read is treated as unknown, so it needs `{entity}:read`. `resources/list` has no entry per entity; clients complete the entity name with `completion/complete`, which lists only entities the caller can read and the allowlist permits. An allowlist entry for the template allows every entity URI of it. The Store API endpoint has its own template, see [Store API MCP](./store-api.md).
 
 ## Prompts
 

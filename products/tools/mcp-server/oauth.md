@@ -68,7 +68,7 @@ Steps:
 1. Register Claude as described in [Register the client](#register-the-client), with the redirect URI `https://claude.ai/api/mcp/auth_callback`.
 2. In Claude, open [Customize → Connectors](https://claude.ai/customize/connectors). On Team plans, Owners and Primary Owners add connectors under **Organization settings → Connectors**. On Enterprise plans, a custom role with **Manage access to Libraries** can also add them.
 3. Click **+ Add**, then **Add custom connector**.
-4. Enter a name and the URL with the toolsets you need, for example `https://<your-shop>/api/_mcp?toolsets=entity,order`. Claude reads `tools/list` once per connection and ignores `notifications/tools/list_changed`. Without `?toolsets=`, Claude sees only the three discovery tools, and a toolset enabled during the conversation never becomes visible. See [Select toolsets when connecting](./getting-started.md#select-toolsets-when-connecting) and the [list of toolsets](./tools-reference.md#toolsets).
+4. Enter a name and the URL with the toolsets you need, for example `https://<your-shop>/api/_mcp?toolsets=entity,state`. Claude reads `tools/list` once per connection and ignores `notifications/tools/list_changed`. Without `?toolsets=`, Claude sees only the discovery tools, and a toolset enabled during the conversation never becomes visible. See [Select toolsets when connecting](./getting-started.md#select-toolsets-when-connecting) and the [list of toolsets](./tools-reference.md#toolsets).
 5. Choose **OAuth**, then **Your own OAuth client**.
 6. Enter the client ID, for example `claude-ai`, and leave the client secret empty.
 7. Click **Add**, then **Connect**. Shopware opens the Administration login. Sign in, check the consent page, and click **Allow access**.
@@ -94,8 +94,10 @@ shopware:
 Then add the server with the same client ID and port:
 
 ```bash
-claude mcp add --transport http --client-id claude-code --callback-port 53682 shopware https://your-shop.example.com/api/_mcp
+claude mcp add --transport http --client-id claude-code --callback-port 53682 shopware 'https://your-shop.example.com/api/_mcp?toolsets=entity'
 ```
+
+Since Shopware 6.7.18.0, a client that speaks the stateless 2026-07-28 revision uses it, and that revision has no `shopware-toolset-enable`. Name the toolsets you need in the URL, see [Select toolsets when connecting](./getting-started.md#select-toolsets-when-connecting) and [Protocol revisions](./configuration.md#protocol-revisions).
 
 Adding the server doesn't sign in yet. Start Claude Code and run `/mcp` to authenticate the `shopware` server. Claude Code opens the Administration login in the browser. Sign in and click **Allow access**. Alternatively, run `claude mcp login shopware` from your shell.
 
@@ -105,7 +107,7 @@ Claude Code refuses plain `http` token endpoints on hosts other than `localhost`
 
 The token carries the rights of the user who approved the request:
 
-- The user's ACL role decides which data the tools may read and change.
+- The user's ACL role decides which data the tools may read and change. Since Shopware 6.7.18.0, Shopware checks the privileges a tool declares before the tool runs, see [ACL and permissions](./configuration.md#acl-and-permissions).
 - The user's MCP allowlist decides which tools, resources, and prompts the client sees. An admin user bypasses the allowlist and can use every tool. For any other user, select the capabilities under **Settings → Users & Permissions → [user] → MCP tool allowlist**. A user without a selection can't use any tool. See [allowlists per user or integration](./configuration.md#per-principal-allowlist).
 
 A token issued with the MCP `resource` is accepted on `/api/_mcp` only. Every other Admin API route, including `/api/_info/system-health-check`, answers it with `401`. A refresh keeps the resource. Tokens requested without `resource`, for example by `shopware-cli`, are plain Admin API tokens and also work on `/api/_mcp`.
@@ -135,7 +137,7 @@ This section is for integration developers and for debugging.
 3. The client opens `/api/oauth/authorize` in the browser with the RFC 8707 `resource` parameter set to the MCP endpoint. Shopware forwards to the Administration, where the user logs in and approves access on the consent page.
 4. The client exchanges the code at `/api/oauth/token`. The authorization response contains `iss` (RFC 9207).
 
-The URLs use the request host when it is an allowed MCP host, which are the host of `APP_URL` and the hosts of all sales channel domains. Otherwise they use `APP_URL`. When the endpoint URL has a query, such as `/api/_mcp?toolsets=order`, the metadata URL and the `resource` in the metadata keep that query, as RFC 9728 requires. The token itself is valid with and without the query.
+The URLs use the request host when it is an allowed MCP host, which are the host of `APP_URL` and the hosts of all sales channel domains. Otherwise they use `APP_URL`. When the endpoint URL has a query, such as `/api/_mcp?toolsets=state`, the metadata URL and the `resource` in the metadata keep that query, as RFC 9728 requires. The token itself is valid with and without the query.
 
 The protected resource metadata requires `https`, except for `localhost`, `127.0.0.1`, and `::1`. A shop on another plain `http` host answers the metadata URL with `404` and `MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE`, so clients cannot discover the login.
 
@@ -165,7 +167,7 @@ RewriteRule ^/?\.well-known/oauth-protected-resource/shop/api/_mcp$ /shop/.well-
 RewriteRule ^/?\.well-known/oauth-authorization-server/shop/api$ /shop/.well-known/oauth-authorization-server/api [PT,L]
 ```
 
-Keep the query string. The metadata URL carries the query of the endpoint URL, such as `?toolsets=entity,order`, and the metadata must return it. Both examples pass it on because the target has no `?` of its own.
+Keep the query string. The metadata URL carries the query of the endpoint URL, such as `?toolsets=entity,state`, and the metadata must return it. Both examples pass it on because the target has no `?` of its own.
 
 Shopware does not serve `/.well-known/oauth-authorization-server` or `/.well-known/oauth-protected-resource` at the root. Those paths stay free for extensions.
 
