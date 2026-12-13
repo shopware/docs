@@ -185,7 +185,21 @@ For clients that never refresh `tools/list`, name the toolsets in the connection
 
 Since 6.7.18.0, `/api/_mcp` has a tool that an agent calls when it is stuck: a tool returned an error it could not resolve, it called the same tools in a loop, no tool fits the task, a tool description was unclear, or the user asks to send feedback.
 
-The tool sends nothing. It removes ids, emails, URLs, hosts, IP addresses, tokens, and long numbers from the report, and returns the report with a prefilled link to a new issue in [shopware/shopware-mcp-feedback](https://github.com/shopware/shopware-mcp-feedback). The agent shows both to the user, who reviews the report and submits it with their own GitHub account.
+The tool sends nothing. It scrubs the report on the shop and returns it with a link to a prefilled Google Form of the Shopware MCP team. The agent shows both to the user, who opens the link, reviews the prefilled form, and submits it. No account is needed. Submitted reports go to a private Google Sheet that the MCP team triages. The report is part of the link, so it reaches Google when the user opens the form.
+
+Before it builds the link, the tool normalizes the text (compatibility characters are folded, invisible and control characters removed) and replaces the following with placeholders:
+
+- URLs, including `www.` addresses and `mailto:`, `data:`, `javascript:`, and `tel:` links: `[url]`
+- Email addresses: `[email]`
+- UUIDs and hex strings of 16 or more digits: `[id]`
+- IPv4 and IPv6 addresses, also with port or zone: `[ip]`
+- `localhost` and host names that end in a common top-level domain, such as `my-shop.de:8443`: `[host]`
+- `Bearer` and `Basic` credentials, JWTs, Shopware access keys (`SWIA`, `SWUA`, `SWSC`, `SWPE`), and words of 20 or more characters that mix letters and digits: `[token]`
+- Numbers of 6 or more digits, and digit groups of 9 or more digits in total, such as phone numbers or an IBAN: `[number]`
+- `@name` mentions: `[mention]`
+- The shop's own host, and in an error message the values of the parameters of that error: `[redacted]`
+
+Dotted field paths such as `product.manufacturer.name`, file names, short numbers, dates, and times stay. A four-part version number is taken for an IP address, which is why the report carries the Shopware version in `environment`. The fields are cut to their limits after scrubbing.
 
 | Name       | Type   | Required | Default | Description                                                                                                                                                                                             |
 | ---------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -198,7 +212,7 @@ The tool sends nothing. It removes ids, emails, URLs, hosts, IP addresses, token
 
 The tools named in `steps` and `errors` have to be tools the caller can use; otherwise the call fails with `invalid_arguments`. Describe a missing tool in `expected` instead.
 
-The result holds `report`, `issueUrl`, and `issueUrlTruncated`. `report` repeats the scrubbed fields and adds `environment`: the Shopware version, the protocol revision, the client name and version, the toolsets, and the plugins and apps that own the tools named in the report. It never contains the shop URL, the caller, or ids. The link is shortened to 6,000 characters, then `issueUrlTruncated` is `true`; the result always has the full report.
+The result holds `report`, `feedbackUrl`, and `feedbackUrlTruncated`. `report` repeats the scrubbed fields and adds `environment`: the Shopware version, the protocol revision, the client name and version, the toolsets, and the plugins and apps that own the tools named in the report. It never contains the shop URL, the caller, or ids. If the link would be longer than 6,000 characters, the tool shortens the longest fields in the link and sets `feedbackUrlTruncated` to `true`. The result always has the full report.
 
 **ACL:** None. The tool reads no shop data. Set `shopware.mcp.feedback_tool_enabled` to `false` to remove it, see [Configuration](./configuration.md#shopware-mcp-configuration).
 

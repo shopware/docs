@@ -513,6 +513,7 @@ Hotjar
 HowTos
 IAM
 IANA
+IBAN
 IDEs
 IETF
 IPV
@@ -548,6 +549,7 @@ JSON
 JUnit
 JVM
 JWT
+JWTs
 JavaScript
 JestJS
 JetBrains

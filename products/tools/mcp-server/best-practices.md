@@ -166,7 +166,7 @@ When a tool fails, the error message is the agent's only signal for recovery. Ma
 
 ### Give stuck agents a way to report
 
-Since 6.7.18.0, the Admin API endpoint offers `shopware-mcp-feedback` in the discovery group. Its description tells the agent to call it when it is stuck: an error it cannot resolve, a loop without progress, no fitting tool, or an unclear tool description. The tool sends nothing. It removes IDs, emails, URLs, hosts, IP addresses, and long numbers from the report, and returns the report with a prefilled issue link to [shopware/shopware-mcp-feedback](https://github.com/shopware/shopware-mcp-feedback). The user reviews it and submits it with their own GitHub account.
+Since 6.7.18.0, the Admin API endpoint offers `shopware-mcp-feedback` in the discovery group. Its description tells the agent to call it when it is stuck: an error it cannot resolve, a loop without progress, no fitting tool, or an unclear tool description. The tool sends nothing. It replaces IDs, emails, URLs, hosts, IP addresses, tokens, and long numbers in the report with placeholders, and returns the report with a link to a prefilled Google Form. The user reviews the form and submits it without an account. The Shopware MCP team triages the submitted reports.
 
 The tool follows the allowlist, so add it to the allowlist of integrations that should be able to use it. Set `shopware.mcp.feedback_tool_enabled` to `false` to remove it. See [shopware-mcp-feedback](./tools-reference.md#shopware-mcp-feedback).
 
