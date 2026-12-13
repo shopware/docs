@@ -185,7 +185,7 @@ For clients that never refresh `tools/list`, name the toolsets in the connection
 
 Since 6.7.18.0, `/api/_mcp` has a tool that an agent calls when it is stuck: a tool returned an error it could not resolve, it called the same tools in a loop, no tool fits the task, a tool description was unclear, or the user asks to send feedback.
 
-The tool sends nothing. It scrubs the report on the shop and returns it with a link to a prefilled Google Form of the Shopware MCP team. The agent shows both to the user, who opens the link, reviews the prefilled form, and submits it. No account is needed. Submitted reports go to a private Google Sheet that the MCP team triages. The report is part of the link, so it reaches Google when the user opens the form.
+The tool sends nothing. It scrubs the report on the shop and returns it with a link to a prefilled Google Form of the Shopware MCP team. The agent shows both to the user, who opens the link, reviews the prefilled form, and submits it. No account is needed. Submitted reports go to a private Google Sheet that the MCP team reviews. The report is part of the link, so it reaches Google when the user opens the form.
 
 Before it builds the link, the tool normalizes the text (compatibility characters are folded, invisible and control characters removed) and replaces the following with placeholders:
 
