@@ -62,11 +62,12 @@ requirements, and how to deactivate it.
 
 ### Download all locales from the translation archive
 
-`translation:download` and `translation:install --all` take the files of all locales from one archive.
+`translation:download` and `translation:install --all` can take the files of all locales from one archive.
 The `translations` repository publishes this archive with every [release](https://github.com/shopware/translations/releases),
 together with a `manifest.json` that names the archive and its SHA-256 checksum.
-The commands read the manifest of the latest release, download the archive, and write only the configured files of the
-requested locales.
+The archive is not used by default. Set [`archive_manifest_url`](#archive-manifest-url) to switch it on.
+The commands then read that manifest, download the archive, and write only the configured files of the requested
+locales.
 
 An installation that reads a [translation package](#translation-packages) takes the archive of that package instead.
 The commands then read its manifest from `<archive-packages-url>/<package>/manifest.json`, see
@@ -79,7 +80,6 @@ The output then names the reason, for example, an unreachable manifest or an arc
 
 `translation:install --locales`, `translation:update`, the Admin API and the scheduled task download the files of
 each locale.
-See [`archive-manifest-url`](#archive-manifest-url) to point the commands at another archive or to switch the archive off.
 
 ## Translation packages
 
@@ -103,7 +103,9 @@ All patch releases of a minor share the same translations: the state at the time
 ### Which translations does an installation read?
 
 - An installation of a Shopware release reads the package of its own release by default. It does not receive
-  translations that were changed after its minor was branched off.
+  translations that were changed after its minor was branched off. This includes the plugin translations: translations
+  of snippets that a plugin adds afterward are missing until the installation is updated to the next Shopware minor, or
+  until it reads the newest translations.
 - An installation whose version is not a release, for example a development version, always reads the newest translations.
 
 This applies to the Administration, the `translation:*` commands, and the scheduled task. An installation that read the
@@ -115,8 +117,9 @@ minor, or of the minor before it. For example, Shopware 6.7.17.0 reads `v6.7.16.
 when none of these packages exists, the installation reads the newest translations. It checks every 15 minutes whether
 its own package is published.
 
-When the translations repository cannot be reached, the installation keeps its release package and never reads the
-newest translations instead.
+When the translations repository cannot be reached, the installation never reads the newest translations instead. It
+reads the first of these packages that is not known to be missing, which is its own package unless that one was already
+reported as unpublished.
 
 An installation with its own `repository_url` or `metadata_url` reads no packages, unless it also sets
 [`package_files_url`](#package-files-url). The same holds for an `archive_manifest_url` outside the releases of the
@@ -149,10 +152,8 @@ bin/console system:config:set --json core.translation.useReleasePackage false
 ```
 
 The `--json` option is required, because the value is stored as a string otherwise and has no effect.
-Setting `use_release_package: false` in the configuration is not the same: that option only enforces the release
-package when it is `true`.
 
-To enforce the release package for an installation, set [`use_release_package`](#configuration-override).
+To enforce the release package for an installation, set [`enforce_release_package`](#configuration-override).
 
 ### Download a specific package
 
@@ -259,7 +260,7 @@ The URL for [metadata information](#how-does-the-system-recognize-new-updates) a
 
 #### `archive-manifest-url`
 
-**Type:** `string` or `false`
+**Type:** `string`
 **Example:**
 
 ```yaml
@@ -270,9 +271,9 @@ archive-manifest-url: https://github.com/shopware/translations/releases/latest/d
 The URL of the manifest that names the [translation archive](#download-all-locales-from-the-translation-archive).
 The archive file is resolved relative to the manifest.
 Another archive must use the format described in [Translations archive](https://github.com/shopware/translations#translations-archive).
-Set it to `false` to always download the files of each locale.
-A configuration override that changes `repository_url` without setting `archive_manifest_url` also downloads every file
-from that repository, because the shipped archive holds the files of the shipped repository.
+This field is not set in the shipped `translation.yaml`, so the files of each locale are downloaded by default.
+Set `archive_manifest_url` in a [configuration override](#configuration-override) to download the archive, for example
+to the manifest of the latest release shown above.
 A manifest outside the releases of the translations repository counts as an own repository: the installation then reads
 no [translation packages](#translation-packages), unless it also sets [`package_files_url`](#package-files-url).
 
@@ -420,7 +421,7 @@ Any option left unset falls back to the shipped default. The list options (`plug
 empty list (`[]`) to clear it. Configuration keys use `snake_case`, whereas the shipped `translation.yaml` uses the
 dash-separated keys documented above. Both describe the same fields.
 
-One option exists only in this section: `use_release_package` makes the installation always read the
+One option exists only in this section: `enforce_release_package` makes the installation always read the
 [translation package](#translation-packages) of its own release. The Administration and the Admin API cannot switch to
 the newest translations then.
 
@@ -428,7 +429,7 @@ the newest translations then.
 # config/packages/translation.yaml
 shopware:
     translation:
-        use_release_package: true
+        enforce_release_package: true
 ```
 
 ### TranslationConfigLoader
