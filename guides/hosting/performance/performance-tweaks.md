@@ -83,7 +83,7 @@ It sets the session time zone to UTC and applies the following settings:
 Since Shopware 6.7, `SQL_SET_DEFAULT_SESSION_VARIABLES` has no effect; session initialization is always applied.
 These settings affect the connection's session rather than the global database configuration.
 
-## DAL indexing batch size
+### DAL indexing batch size
 
 ::: info
 Available from Shopware 6.7.18.0.
@@ -106,16 +106,12 @@ Larger batches reduce message overhead but can require more memory and make indi
 Measure throughput, memory use and write latency with a representative catalog and worker configuration before increasing the value.
 Elasticsearch/OpenSearch indexing batch sizes and product-stream search-page limits are configured separately.
 
-### Database session tuning
-
 During connection setup, Shopware raises the MySQL/MariaDB session's `eq_range_index_dive_limit` to at least the environment variable's value plus one, capped at `4294967295`.
 The default batch size of 500 therefore requires a threshold of at least 501.
 An existing value of zero (unlimited) or a higher threshold is preserved.
-The global database setting is unchanged.
 
 This variable controls when the optimizer uses index dives to estimate equality ranges, such as values in an `IN (...)` condition; it does not limit the number of rows a query can process.
 The threshold must exceed the number of equality ranges to permit index dives for that batch.
-Shopware applies the session setting automatically; no manual global database change is required.
 
 Use the environment variable to keep DAL batching and database session tuning aligned.
 Overriding only `shopware.dal.indexing_batch_size` in YAML changes the DAL batches without changing the connection's threshold.
