@@ -107,7 +107,7 @@ Extend `McpToolResponse` and return a `McpToolResult` built with `successResult(
 
 The `description` field on `#[McpTool]` is the only signal the agent uses to pick between similar tools. Write it for routing accuracy, not as documentation.
 
-**Lead with the trigger phrases the user will say.** Agents pattern-match on user wording. A description that opens with "The correct tool for count, sum, average, and other aggregate questions" correctly routes when the user asks "how many products?" A description that opens with "Run aggregations over any Shopware entity" does not.
+**Lead with the trigger phrases the user will say.** Agents pattern-match on user wording. A description that opens with "The correct tool for count, sum, average, and other aggregate questions" correctly routes when the user asks "how many products?" A description that opens with "Run aggregations over any Shopware entity" does not. Since Shopware 6.7.18.0, `shopware-tool-search` also weighs the words of the title and of the first sentence of the description more than the words of later sentences, so put the words users search for in the first sentence.
 
 **Use negative phrasing to break ties.** When two tools share keywords (e.g., `shopware-entity-search` and `shopware-entity-aggregate` both work on entities), the agent will gravitate to the more concrete description. Spell out the contrast directly:
 
@@ -283,7 +283,7 @@ Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPriv
 
 Since 6.7.17.0, core tools send the tool annotations of the MCP specification. Declare them for your tools with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. Clients that honor them may run read tools without asking the user, and ask before destructive ones. See [Tool annotations](./tools-reference.md#tool-annotations).
 
-Keep the annotations consistent with the declared privileges. A tool that declares only `:read` privileges should set `readOnlyHint: true`, and a tool with `readOnlyHint: true` must not declare a write privilege. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` reports both cases. It runs for core only until 6.8.0, so add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the PHPStan `rules` of your extension to use it now. App tools declare the hints with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`.
+Keep the annotations consistent with the declared privileges. A tool that declares only `:read` privileges should set `readOnlyHint: true`, and a tool with `readOnlyHint: true` must not declare a write privilege. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` reports both cases, and a tool that sets both `readOnlyHint: true` and `destructiveHint: true`. It runs for core only until 6.8.0, so add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the PHPStan `rules` of your extension to use it now. App tools declare the hints with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`.
 
 ### Be aware of prompt injection via tool results
 

@@ -124,7 +124,7 @@ class MyTool extends McpToolResponse
 - Never use `Context::createDefaultContext()` inside a tool. It bypasses the integration's ACL. Use `McpContextProvider::getContext()` instead.
 - Declare `__invoke(): McpToolResult` and return the result of `$this->successResult()` or `$this->errorResult()`. `successResult()` takes the data, the metadata, and an optional summary for the model. Shopware renders the result in the format of the client's protocol revision and stores results larger than about 100 KB, see [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format). A tool that only has text for the model returns `McpToolResult::text('…')`.
 - Pass a stable error code as the second argument of `$this->errorResult()`, such as `McpToolError::NOT_FOUND` or `McpToolError::INVALID_ARGUMENTS` from `Shopware\Core\Framework\Mcp\Result\McpToolError`. The default is `McpToolError::TOOL_ERROR`. The third argument takes error details, such as the rejected fields. Don't put the message of an unexpected exception into `errorResult()`, see [Unhandled exceptions](#unhandled-exceptions).
-- Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations). Keep the hint consistent with the declared privileges: a tool whose `#[McpToolRequires]` privileges are all `:read` privileges states `readOnlyHint`, and a tool with `readOnlyHint: true` declares no other privilege. An explicit `readOnlyHint: false` is fine for a tool that changes data no privilege covers, such as a cart. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` checks this, conditional privileges included. Until 6.8.0, it is in `core-rules.neon` only, so add it to the `rules` of your `phpstan.neon` to check your tools:
+- Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations). Keep the hint consistent with the declared privileges: a tool whose `#[McpToolRequires]` privileges are all `:read` privileges states `readOnlyHint`, and a tool with `readOnlyHint: true` declares no other privilege. An explicit `readOnlyHint: false` is fine for a tool that changes data no privilege covers, such as a cart. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` checks this, conditional privileges included. It also reports a tool that sets both `readOnlyHint: true` and `destructiveHint: true`. Until 6.8.0, it is in `core-rules.neon` only, so add it to the `rules` of your `phpstan.neon` to check your tools:
 
     ```neon
     rules:
@@ -199,6 +199,8 @@ Since 6.7.18.0, when the operation throws, `executeWithDryRunResult()` rolls bac
 
 A dry run needs the same declared privileges as the write. To let a caller without the write privilege run the preview, add `exceptDryRun: true` to that privilege, see [Required privileges](#required-privileges).
 
+To list what a write did, pass the `EntityWrittenContainerEvent` to `$this->formatWriteResults()`, available since 6.7.18.0. It returns one entry per entity and operation, with the `operation` the DAL reports for each record: `insert`, `update`, or `delete`. It also lists the entities the write touched on the side, such as the translation of a product. For an entity without an `id`, the `ids` are objects of its primary key fields. The older `formatWriteEvents()` labels every entry with the operation you pass in. It is deprecated since 6.7.18.0 and is removed in 6.8.0.
+
 ### Returning a string is deprecated
 
 :::warning
@@ -225,6 +227,20 @@ rules:
 ```
 
 :::
+
+### Deprecating a tool
+
+Since 6.7.18.0, mark a tool you plan to remove with two `meta` keys of `Shopware\Core\Framework\Mcp\McpCapabilityCatalog`:
+
+```php
+#[McpTool(
+    name: 'swag-order-export',
+    description: 'Deprecated, use swag-report-export instead. ...',
+    meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'],
+)]
+```
+
+`META_DEPRECATED` counts only when it is `true`. `META_REPLACED_BY` names the replacing tool and is optional. The tool entries of `GET /api/_action/mcp/tools` and `GET /api/_action/mcp/capabilities` return both as `deprecated` and `replacedBy`, and the MCP allowlist in the Administration shows a "Deprecated" badge. Keep the deprecation in the `description` as well, because the model reads the description.
 
 ## Step 2: Assign a tool group
 
@@ -301,7 +317,7 @@ If `entityParam` names an entity that does not exist, Shopware checks no privile
 
 #### Conditional privileges
 
-A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpToolRequires]` takes these named arguments as conditions. The examples come from core tools:
+A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpToolRequires]` takes these named arguments as conditions. Always pass them by name, as in the examples: the position of a parameter is not stable, so a positional call can break. The examples come from core tools:
 
 - `whenArgument`: needed only when the call sets that argument. Missing, `null`, `false`, an empty string, and an empty array count as not set. Together with `whenArgumentEquals`, needed only when the argument has exactly that value:
 
@@ -310,19 +326,19 @@ A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpTool
     #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
     ```
 
-- `exceptDryRun`: not needed while the `dryRun` argument is `true` or missing. Any other value needs it:
+- `exceptDryRun`: not needed while the call is a dry run, that is, while the `dryRun` argument is `true`. Any other value needs it:
 
     ```php
     #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
     ```
 
-- `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record or a list of records as JSON. A record without `id`, or with an `id` that does not exist yet, needs `create`. A record with an existing `id` needs `update`. Shopware looks the ids up with one query per call, and only for a caller that holds exactly one of the two privileges:
+- `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record or a list of records as JSON. A record without `id`, or with an `id` that does not exist yet, needs `create`. A record with an existing `id` needs `update`. An entity without an `id` primary key, such as a translation, is matched by its primary key fields instead, and a record that does not set every key field needs `create`. Shopware looks the records up with one query per entity and version, and only for a caller that holds exactly one of the two privileges:
 
     ```php
     #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
     ```
 
-- `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up. `upsert`, or leaving the argument out, keeps the other conditions of the instance. Any other value needs every operation:
+- `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up. `upsert` keeps the other conditions of the instance. A call that leaves the argument out gets the default of the `__invoke()` parameter; without a default, it keeps the other conditions as well. Any other value needs every operation:
 
     ```php
     #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
@@ -340,7 +356,7 @@ A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpTool
     #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
     ```
 
-Shopware reads the arguments the client sends and does not apply the defaults of your `__invoke()` parameters: an argument the call leaves out counts as not set. The exception is `dryRun`, where a missing value counts as a dry run. A value Shopware cannot interpret, such as records that are not valid JSON, requires every privilege of the instance.
+For an argument the call leaves out or sets to `null`, Shopware uses the default of your `__invoke()` parameter, as the tool receives it. Without a default, the argument counts as not set. So `exceptDryRun` skips the privilege for a call without `dryRun` only when the parameter is `bool $dryRun = true`. A value Shopware cannot interpret, such as records that are not valid JSON, requires every privilege of the instance.
 
 `#[McpToolRequires]` and its arguments are experimental until 6.8.0. For the reasoning behind the conditions, see the [ADR on conditional MCP tool privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
 
@@ -348,6 +364,12 @@ Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPriv
 
 ```php
 #[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never shop data.')]
+```
+
+Since 6.7.18.0, a tool that takes an entity name as an argument but needs no privilege on it names that parameter with `entityParam`. `shopware-tool-search` then matches an entity the query names, such as "tax" in "tax schema", for every caller. It only affects the ranking of the tool search:
+
+```php
+#[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never shop data.', entityParam: 'entity')]
 ```
 
 The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither attribute, or both. `shopware.mcpStoreApiToolAdminAcl` reports `#[McpToolRequires]` or a `requirePrivilegeResult()` call in a [Store API tool](../../../products/tools/mcp-server/store-api.md), because Admin ACL privileges don't exist in a sales channel context. Both rules are in the `rules.neon` that ships with `shopware/core`. They read your services from the compiled container through [`phpstan/phpstan-symfony`](https://github.com/phpstan/phpstan-symfony), so they only report when `parameters.symfony.containerXmlPath` points to the container XML of a shop with your plugin installed. Adjust the paths in this `phpstan.neon` to your setup:

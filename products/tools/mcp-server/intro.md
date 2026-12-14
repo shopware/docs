@@ -12,6 +12,10 @@ The Model Context Protocol (MCP) is an open standard that enables AI clients (Cl
 
 Shopware ships a native MCP server with the core platform. It exposes an endpoint at `/api/_mcp` that any MCP-compatible AI client can connect to using integration credentials or, since 6.7.17.0, [OAuth login](./oauth.md), and a sales-channel-facing endpoint at `/store-api/_mcp` — see [Store API MCP](./store-api.md).
 
+:::info Shopware PaaS Native
+This section covers the MCP server of the Shopware core. To manage Shopware PaaS Native resources from an AI client, use the separate MCP server of the `sw-paas` CLI, see [PaaS MCP Server](../../paas/shopware/fundamentals/mcp.md).
+:::
+
 :::info Experimental
 The MCP server is considered experimental until Shopware 6.8. APIs and tool names may change before the stable release.
 
@@ -90,6 +94,7 @@ The following table lists the pages included in this section.
 | [Tools Reference](./tools-reference.md)         | All built-in tools, resources, and prompts with parameters               |
 | [Store API MCP](./store-api.md)                 | The sales-channel endpoint: auth, tools, rate limits, advertisement      |
 | [Configuration](./configuration.md)             | Allowlist, discovery, session store, rate limiting, CLI                  |
+| [Upgrade notes](./upgrade-notes.md)             | What changed per Shopware version and what to check after an update      |
 | [Best Practices](./best-practices.md)           | Design principles for building MCP tools                                 |
 | [Extending the MCP Server](./extending.md)      | Tools, prompts, and resources for all three extension types side by side |
 | [Examples](./examples.md)                       | Step-by-step workflows for common tasks                                  |

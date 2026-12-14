@@ -82,21 +82,21 @@ The error `code` is stable, so clients match on it; the message can change. It i
 | `not_found`              | A record, such as an order to read or the rows to delete, does not exist.                                                                                                               | no         | no            |
 | `missing_privilege`      | The caller lacks a privilege. The message lists it, and `details.privileges` when the privileges are known.                                                                             | no         | no            |
 | `validation_failed`      | A value violates a constraint of the field, for example a wrong type, or the DAL rejects the field.                                                                                     | yes        | yes           |
-| `required_field_missing` | A required field is missing or blank.                                                                                                                                                   | yes        | yes           |
+| `required_field_missing` | A required field is missing or blank.                                                                                                                                                   | when known | when known    |
 | `unknown_field`          | The payload has a key the entity does not have. `details.suggestion` names the closest writable field when there is one.                                                                | yes        | yes           |
 | `read_only_field`        | The payload sets a field that cannot be written. `details.reason` is `write_protected`, `computed`, `runtime`, or `timestamp`.                                                          | yes        | yes           |
-| `reference_not_found`    | A field references a record that does not exist.                                                                                                                                        | yes        | no            |
-| `duplicate_value`        | A value that has to be unique exists already.                                                                                                                                           | when known | no            |
+| `reference_not_found`    | A field references a record that does not exist.                                                                                                                                        | no         | no            |
+| `duplicate_value`        | A value that has to be unique exists already.                                                                                                                                           | no         | no            |
 | `delete_restricted`      | The record cannot be deleted because other records use it. `details.usages` lists them when the DAL knows them.                                                                         | no         | no            |
 | `write_failed`           | A write failed for several reasons at once, or for a database constraint of no known kind.                                                                                              | no         | no            |
 | `internal_error`         | An unexpected exception. The message names no cause; the exception is in the server log.                                                                                                | no         | no            |
-| `app_error`              | The app behind an app tool answered with a non-2xx status or an empty body, or could not be reached.                                                                                    | no         | no            |
+| `app_error`              | The app behind an app tool answered with a non-2xx status or an empty body, could not be reached, or its internal-path call threw.                                                      | no         | no            |
 
 Before 6.7.18.0, the code was one of `tool_error`, `missing_privilege`, `invalid_arguments`, or `not_found`.
 
-**Pointer and record index:** `recordIndex` is the position of the record in the payload of the write, starting at 0. A write of one object is a batch of one, so its record index is 0. `pointer` is a JSON pointer into that record, for example `/taxRate`, `/manufacturer/name`, or `/translations/en-GB/name`. The message starts with both, as in `record 1, /name: This value should not be blank.` A failure that the database reports, a missing reference or a duplicate value, names the field but not the record, so `recordIndex` is not set. `shopware-entity-sync` counts the records across all operations of the call and names the operation in `details.operation`.
+**Pointer and record index:** `recordIndex` is the position of the record in the payload of the write, starting at 0. A write of one object is a batch of one, so its record index is 0. `pointer` is a JSON pointer into that record, for example `/taxRate`, `/manufacturer/name`, or `/translations/en-GB/name`. The message starts with both, as in `record 1, /name: This value should not be blank.` A failure that the database reports, such as a missing reference or a duplicate value, names the field in the message but has no `pointer` and no `recordIndex`. `shopware-entity-sync` counts the records across all operations of the call and names the operation in `details.operation`.
 
-**Several failures in one write:** A write that fails for several fields or records returns one error with the code `write_failed`. Every failure is listed in `details.violations`, each with its own `code`, `message`, `pointer`, and `recordIndex`, and the scalar entries of its own details, such as `suggestion` or `reason`. At most 50 violations are listed; `details.totalViolations` holds the count when there are more. A single failure is the error itself, without `details.violations`.
+**Several failures in one write:** A write that fails for several fields or records returns one error with the code `write_failed`. Every failure is listed in `details.violations`, each with its own `code`, `message`, `pointer`, and `recordIndex`, and the entries of its own details, such as `suggestion`, `reason`, or the `usages` of `delete_restricted`. At most 50 violations are listed; `details.totalViolations` holds the count when there are more. A single failure is the error itself, without `details.violations`.
 
 ```json
 {
@@ -155,9 +155,11 @@ Search the tool catalogue using a free-text query. The search covers every regis
 | `query`      | string | yes      | —       | Free-text search query, such as `upload a product image` |
 | `maxResults` | int    | no       | 3       | Maximum number of results, capped at 20                  |
 
-Each result contains the complete `tool` definition, a `score`, and `matchedIn` — the places the query matched, such as `name:prefix`, `description`, or `parameter`. The `_meta` field reports the echoed `query`, the number of `totalCandidates` considered, and a `usage` hint describing the next step.
+Each result contains the complete `tool` definition, a `score`, and `matchedIn` — the places the query matched, such as `name:token`, `description`, or `parameter`. On `/api/_mcp`, a result can also contain `entity`: the entity the query names, such as `product` for "count products", to pass to the entity parameter of a generic entity tool. `matchedIn` then contains `entity`, or `field` for a field of that entity, such as "price". The `_meta` field reports the echoed `query`, the number of `totalCandidates` considered, and a `usage` hint describing the next step.
 
-Matches below an internal relevance threshold are discarded, so receiving fewer results than `maxResults` — or none at all — is normal for a vague query. Out-of-range `maxResults` values are clamped rather than rejected.
+Since 6.7.18.0, the search matches whole words in their singular form: "count" no longer matches "account", and "orders" matches "order". A word counts once, where it matches best: in the tool name, then in the title or the first sentence of the description, then in a parameter name, then in the rest of the description. Filler words, the words of a date range such as "last month", and numbers are ignored. "How many" and "number of" read as "count", and some everyday verbs match the verb the tools use, such as "remove" for "delete" or "find" for "search". An entity the query names, such as "shipping methods", matches the generic entity tools only on `/api/_mcp`, and only when the caller holds a privilege the tool needs on that entity.
+
+A tool has to match more than half of the words of the query. On an equal score, the tool that matches more words comes first, then read-only tools, then the tools by name. Matches below an internal relevance threshold are discarded, so receiving fewer results than `maxResults` — or none at all — is normal for a vague query. Out-of-range `maxResults` values are clamped rather than rejected.
 
 Some clients can call a returned tool definition directly. Otherwise, find and enable its toolset before calling it. On the stateless 2026-07-28 revision, each result also names its `toolset`, which the client puts into `?toolsets=`.
 
@@ -478,7 +480,7 @@ Create or update entity data. Use `shopware-entity-schema` to discover required 
 {"details": {"records": [{"recordIndex": 1, "id": "<existing id>", "problem": "already exists, mode \"create\" would overwrite it"}]}}
 ```
 
-A mapping entity without an `id`, such as `category_tag`, works with `create`, which checks the primary key and names it in `primaryKey`. It cannot use `update`.
+An entity without an `id`, such as a translation or the mapping `category_tag`, is matched by its primary key fields, for example `productId` and `languageId`, and a mismatch names them in `primaryKey` instead of `id`. With `update`, a record of such an entity has to set every primary key field.
 
 **Field check:** Since 6.7.18.0, every key of the payload is checked against the entity definition before the write or the dry run. A key the entity does not have fails the whole call with `unknown_field` and, when a field name is close, `details.suggestion`. Before, the DAL dropped such a key and the tool reported a success. A field that cannot be written fails with `read_only_field` and `details.reason`:
 
@@ -564,7 +566,7 @@ The batch is one transaction, in a dry run and in a real write: when one operati
 }
 ```
 
-**Errors:** `recordIndex` counts the records across all operations of the call, and `details.operation` holds the `key` of the operation. For example, `"stock": "many"` in the second record of the batch fails with `validation_failed`, `pointer` `/stock`, `recordIndex` 1, and the key of that operation. Failures of several operations come as one `write_failed`, with `operation` in each entry of `details.violations`.
+**Errors:** `recordIndex` counts the records across all operations of the call, and `details.operation` holds the `key` of the operation. For example, `"stock": "many"` in the second record of the batch fails with `validation_failed`, `pointer` `/stock`, `recordIndex` 1, and the key of that operation. Failures of several operations come as one `write_failed`, with `operation` in each entry of `details.violations`. A malformed operation, such as a `payload` that is not a list of objects, fails with `invalid_arguments` before anything is written: `details.operation` names the operation, `details.field` the field (`key`, `entity`, `action`, `payload`, or `criteria`), and `details.item` the index of the row when a single one is wrong.
 
 **ACL:** Per operation, also for a dry run. A delete needs `{entity}:delete`. An upsert needs `{entity}:create` for a record without an id or with an id that does not exist yet, and `{entity}:update` for a record with an existing id. A privilege that only the DAL checks, such as `category:create` when an upsert of a product creates new categories, fails with `missing_privilege` and `details.privileges` as well.
 
@@ -598,7 +600,7 @@ Since 6.7.18.0, move records through their state machine, for example set an ord
 | `transitions` | string | yes      | —       | One JSON object or an array, applied in the given order, at most 100 per call. Each has `entity`, `id`, `action`, and `stateField`. `stateField` is the property name of the state field and only needed when the entity has more than one |
 | `dryRun`      | bool   | no       | `true`  | Preview without changing anything                                                                                                                                                                                                          |
 
-All transitions are checked first: an unknown entity, an entity without a state machine, or a missing or wrong `stateField` fails the call with `invalid_arguments`, and `details.errors` lists every problem. More than 100 transitions fail with `invalid_arguments` as well. A record that does not exist fails with `not_found`. Nothing is changed in these cases.
+All transitions are checked first: an unknown entity, an entity without a state machine, a missing or wrong `stateField`, or a key other than `entity`, `id`, `action`, and `stateField` fails the call with `invalid_arguments`, and `details.errors` lists every problem. More than 100 transitions fail with `invalid_arguments` as well. A record that does not exist fails with `not_found`. Nothing is changed in these cases.
 
 **Dry run:** The tool reads the current state and the available transitions of each record and writes nothing. A later transition of the same record and state field gets `actionValid: null`, because it depends on the earlier transitions and is checked when applying.
 
@@ -641,7 +643,7 @@ Change the state of an order, its transactions, and/or its deliveries in one cal
 | `deliveryAction`    | string | no       | —       | Action for all deliveries (e.g., `cancel`, `ship`, `retour`, `reopen`) |
 | `dryRun`            | bool   | no       | `true`  | Preview transitions without executing                                  |
 
-Since 6.7.18.0, the transitions are applied one by one, without a transaction around them. A record that does not offer the action is skipped, and the call stops at the first transition that fails. Transitions applied before it are kept. Each entry of the result has a `status`: `applied`, `skipped`, `failed`, `notAttempted`, or `indeterminate`. Read the order before you retry an `indeterminate` transition, because it may already be applied. A failed call lists every transition in its `details`.
+Since 6.7.18.0, the transitions are applied one by one, without a transaction around them. A record that does not offer the action is skipped, and the call stops at the first transition that fails. Transitions applied before it are kept. Each entry of the result has a `status`: `applied`, `skipped`, `failed`, `notAttempted`, or `indeterminate`. Read the order before you retry an `indeterminate` transition, because it may already be applied. A transition whose state was written before a later step failed is reported as `applied` together with the error. A failed call lists every transition in its `details`.
 
 **ACL:** `order:read` always; `order:update`, `order_transaction:update`, `order_delivery:update` per action on commit.
 

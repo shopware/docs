@@ -363,8 +363,7 @@ Since Shopware 6.7.18.0, every other failure is a failed tool call with `isError
 | Situation                                                       | Message to the client                                                                  |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | HTTP status outside 2xx, body is not a failure envelope         | `App capability "<name>" failed with HTTP status <status>.`                            |
-| Same, body is a Shopware `{"errors": [...]}` response           | The message above, followed by the `detail` or `title` of the first error              |
-| 2xx with an empty body                                          | `App capability "<name>" returned an empty response.`                                  |
+| 2xx with an empty or whitespace-only body                       | `App capability "<name>" returned an empty response.`                                  |
 | Timeout or connection error of an external URL                  | `App capability "<name>" could not be reached.`                                        |
 | Exception during an internal-path call                          | `App capability "<name>" internal execution failed.`                                   |
 

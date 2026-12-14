@@ -163,6 +163,8 @@ Admin users bypass the user side of the intersection, so the integration allowli
 
 This pattern lets the app owner control which tools the integration may ever call, while users control which of those tools they personally allow the app to use on their behalf. Neither side can grant more than what the other has permitted.
 
+For resources, a template on one side covers the concrete URIs of the other. If the integration allows `shopware://openapi/admin/entity/{entity}` and the user allows `shopware://openapi/admin/entity/product`, the effective allowlist contains `shopware://openapi/admin/entity/product`.
+
 ### Allowed origins
 
 Since Shopware 6.7.17.0, both MCP endpoints check the `Origin` header of browser clients. The origin must match exactly, including scheme and port. Shopware accepts:
@@ -386,7 +388,7 @@ The Admin UI surfaces two helpers for getting ACL right:
 
 <img src="../../../assets/mcp-permissions-privilege-hint.png" alt="MCP Tool Requirements modal showing missing privileges by entity with Grant buttons" width="700">
 
-- The **Edit MCP Allowlist** modal groups tools by their tool group — the same taxonomy that becomes a toolset for progressive discovery. Each group has its own checkbox that also reflects partial selections, plus expand and collapse controls, so you can allow a whole toolset in one click. A tool that another selected tool declares as a dependency is included automatically and marked as such. The modal also shows a coverage warning when the assigned role is missing privileges required by an allowed tool:
+- The **Edit MCP Allowlist** modal groups tools by their tool group — the same taxonomy that becomes a toolset for progressive discovery. Each group has its own checkbox that also reflects partial selections, plus expand and collapse controls, so you can allow a whole toolset in one click. A tool that another selected tool declares as a dependency is included automatically and marked as such. The modal also shows a coverage warning when the assigned role is missing privileges required by an allowed tool: Since Shopware 6.7.18.0, the modal lists tools by their title, with the technical name next to it, and a type with more than one group shows a header for every group. A deprecated tool has a **Deprecated** badge, which names the replacing tool when there is one. For a tool that takes the entity as an argument, such as `shopware-entity-upsert`, the modal shows the privilege as `<entity>:<operation>`. It counts as missing only when the role grants that operation on no entity at all, because the entity is only known when the tool is called.
 
 <img src="../../../assets/mcp-allowlist-collapsed.png" alt="Privilege gap warnings on the Edit MCP Allowlist modal" width="500">
 
@@ -455,7 +457,7 @@ Both MCP endpoints are rate limited with their own buckets, configured under `sh
 
 Since Shopware 6.7.17.0, `mcp_admin_api` counts the requests of a user or integration. A new or refreshed access token continues in the same bucket, and all MCP clients of one user share it. An integration has one bucket, whichever user it acts for with `sw-app-user-id`. Requests without a known user or integration are counted per client IP. Before Shopware 6.7.17.0, the bucket was keyed on the access token, so a new token started with a fresh limit.
 
-Both use the `sliding_window` policy. A client may send at most the limit within any 60-second window, and there is no lockout. The Store API limit applies to the context and to the client IP separately. Exceeding a limit returns HTTP 429 with `MCP endpoint throttled for <seconds> seconds.` in the response body; no `Retry-After` header is sent.
+Both use the `sliding_window` policy. A client may send at most the limit within any 60-second window, and there is no lockout. The Store API limit applies to the context and to the client IP separately. Exceeding a limit returns HTTP 429 with `MCP endpoint throttled for <seconds> seconds.` in the response body; no `Retry-After` header is sent. Since Shopware 6.7.18.0, an endpoint error that Shopware raises, such as this one, carries its error code in `error.data.errorCode` of the JSON-RPC error, here `MCP__THROTTLED`.
 
 To change the limits, override the buckets:
 

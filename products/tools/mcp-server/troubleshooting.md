@@ -45,16 +45,16 @@ meta:
 
 ### Discovery and toolsets
 
-| Symptom                                            | Likely cause                                                    | Fix                                                                                 |
-| -------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Only the discovery tools appear in a fresh session | Expected progressive discovery behavior                         | Use `shopware-tool-search`, enable a toolset, or connect with `?toolsets=<name>`    |
-| Allowed tool missing from `tools/list`             | Its toolset is not enabled                                      | Search for the tool, enable its toolset, then refresh `tools/list`                  |
-| Enabled toolset does not appear                    | Client ignored `notifications/tools/list_changed`               | Refresh `tools/list` manually, or connect with `?toolsets=<name>`                   |
-| Enabled toolset never appears in claude.ai         | Client reads `tools/list` once per connection                   | Add `?toolsets=<name>` to the connection URL (6.7.15.0 and later)                   |
-| No tools appear in `tools/list`                    | Discovery tools were removed by global `allowed_tools`          | Add all three discovery tools to `shopware.mcp.allowed_tools`                       |
-| `shopware-tool-search` returns nothing             | Query too vague; low-scoring matches are dropped                | Search with concrete domain wording, or list toolsets with `shopware-toolsets-list` |
-| `Invalid value for pagination parameter "cursor"`  | Cursor is stale, malformed, or from another user or integration | Restart the list from the first page without a `cursor`                             |
-| Tool missing entirely                              | Extension inactive or capability registration missing           | Check `bin/console debug:mcp`                                                       |
+| Symptom                                            | Likely cause                                                                                                             | Fix                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Only the discovery tools appear in a fresh session | Expected progressive discovery behavior                                                                                  | Use `shopware-tool-search`, enable a toolset, or connect with `?toolsets=<name>`                         |
+| Allowed tool missing from `tools/list`             | Its toolset is not enabled                                                                                               | Search for the tool, enable its toolset, then refresh `tools/list`                                       |
+| Enabled toolset does not appear                    | Client ignored `notifications/tools/list_changed`                                                                        | Refresh `tools/list` manually, or connect with `?toolsets=<name>`                                        |
+| Enabled toolset never appears in claude.ai         | Client reads `tools/list` once per connection                                                                            | Add `?toolsets=<name>` to the connection URL (6.7.15.0 and later)                                        |
+| No tools appear in `tools/list`                    | Discovery tools were removed by global `allowed_tools`                                                                   | Add all three discovery tools to `shopware.mcp.allowed_tools`                                            |
+| `shopware-tool-search` returns nothing             | Query too vague; low-scoring matches are dropped, and since 6.7.18.0 a tool must match more than half of the query words | Search with a few concrete words, such as `count orders`, or list toolsets with `shopware-toolsets-list` |
+| `Invalid value for pagination parameter "cursor"`  | Cursor is stale, malformed, or from another user or integration                                                          | Restart the list from the first page without a `cursor`                                                  |
+| Tool missing entirely                              | Extension inactive or capability registration missing                                                                    | Check `bin/console debug:mcp`                                                                            |
 
 ### Sessions
 
