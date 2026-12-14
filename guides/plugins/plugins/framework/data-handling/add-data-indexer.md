@@ -184,6 +184,9 @@ Let's take a closer look at the functions of the entity indexer class.
       In the example documentation above, the customer entity should be indexed.
       Therefore, the `Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory` is used to fetch customer IDs in batches.
       The `limit` argument of `createIterator()` controls the batch size, while `$offset` records where processing should resume.
+      From Shopware 6.7.18.0, omitting the limit or passing `null` uses `shopware.dal.indexing_batch_size`, which defaults to 500 instead of the previous default of 50.
+      Pass an explicit limit when your indexer needs its own batch size.
+      See [DAL indexing batch size](../../../../hosting/performance/performance-tweaks.md#dal-indexing-batch-size) for configuration and database session tuning.
     * Treat `$offset` as an opaque continuation token: pass it unchanged to `IteratorFactory::createIterator()` and pass `$iterator->getOffset()` unchanged into `EntityIndexingMessage`, as shown above.
       The token has the shape `array{offset: int|string|null}|null`; do not cast or increment its `offset` entry.
     * With either the `v6.8.0.0` or `PERFORMANCE_TWEAKS` feature flag enabled, new indexing runs use hexadecimal UUID cursors for entities whose only primary key is a UUID `id` column and which have no auto-increment field.

@@ -33,16 +33,17 @@ We suggest following the steps below to make the splitting the most effective.
 
 #### Using the optimal MySQL configuration
 
-By default, Shopware does not set specific MySQL configurations that make sure the database is optimized for Shopware usage.
-These variables are set in cluster mode only on the read-only server.
-To make sure that Shopware works flawlessly, these configurations must be configured directly on the MySQL server so these variables are set on any server.
+Shopware initializes session settings when opening database connections, including primary and replica connections.
+It sets the session time zone to UTC and applies the following settings:
 
-The following options should be set:
+- Raise `group_concat_max_len` to at least `320000`.
+- Remove `ONLY_FULL_GROUP_BY` from `sql_mode`.
 
-- Make sure that `group_concat_max_len` is by default higher or equal to `320000`
-- Make sure that `sql_mode` doesn't contain `ONLY_FULL_GROUP_BY`
+Since Shopware 6.7, `SQL_SET_DEFAULT_SESSION_VARIABLES` has no effect; session initialization is always applied.
+These settings affect individual connections rather than the global database configuration.
 
-After this change, you can set also `SQL_SET_DEFAULT_SESSION_VARIABLES=0` in the `.env` file so Shopware does not check for those variables at runtime.
+From Shopware 6.7.18.0, connection setup also adjusts `eq_range_index_dive_limit` using `SHOPWARE_DAL_INDEXING_BATCH_SIZE`.
+See [DAL indexing batch size](../performance/performance-tweaks.md#dal-indexing-batch-size) for configuration and threshold behavior.
 
 ### Configure the database cluster
 
