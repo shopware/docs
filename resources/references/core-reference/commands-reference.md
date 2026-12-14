@@ -33,21 +33,21 @@ $ bin/console [command] [parameters]
 
 ### App
 
-| Command              | Description                                                                     |
-| :------------------- | :------------------------------------------------------------------------------ |
-| `app:activate`       | Activates the app in the folder with the given name                             |
-| `app:create`         | Creates an app skeleton                                                         |
-| `app:deactivate`     | Deactivates the app in the folder with the given name                           |
-| `app:install`        | Installs the app in the folder with the given name                              |
-| `app:list`           | Lists all apps                                                                  |
-| `app:refresh`        | \[app:update\] Refreshes the installed apps                                     |
+| Command              | Description                                                                                               |
+| :------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `app:activate`       | Activates the app in the folder with the given name                                                       |
+| `app:create`         | Creates an app skeleton                                                                                   |
+| `app:deactivate`     | Deactivates the app in the folder with the given name                                                     |
+| `app:install`        | Installs the app in the folder with the given name                                                        |
+| `app:list`           | Lists all apps                                                                                            |
+| `app:refresh`        | \[app:update\] Refreshes the installed apps                                                               |
 | `app:secret:recover` | Hand app secrets from a shop copy to the shop it took over, so that shop can register with its apps again |
-| `app:secret:rotate`  | Rotate the shared app secret and integration credentials for one or all apps    |
-| `app:shop-id:change` | \[app:url-change:resolve\] Change the shop ID by choosing a resolution strategy |
-| `app:uninstall`      | Uninstalls the app                                                              |
-| `app:url:status`     | Shows the result of the last `APP_URL` verification                             |
-| `app:url:verify`     | Verifies `APP_URL` and shows the result                                         |
-| `app:validate`       | Checks manifests for errors                                                     |
+| `app:secret:rotate`  | Rotate the shared app secret and integration credentials for one or all apps                              |
+| `app:shop-id:change` | \[app:url-change:resolve\] Change the shop ID by choosing a resolution strategy                           |
+| `app:uninstall`      | Uninstalls the app                                                                                        |
+| `app:url:status`     | Shows the result of the last `APP_URL` verification                                                       |
+| `app:url:verify`     | Verifies `APP_URL` and shows the result                                                                   |
+| `app:validate`       | Checks manifests for errors                                                                               |
 
 ### Assets
 
