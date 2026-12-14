@@ -129,7 +129,7 @@ bin/console app:secret:recover --finish < handover.json
 | `--app=<name>` | copy       | with `--list` or `--start`: the app to recover                              |
 | `--all`        | copy       | with `--list` or `--start`: every app instead of the one named              |
 
-The copy keeps the secret even after it gets a new identity. Before a shop gets a new shop ID or removes its apps (`app:shop-id:change reinstall-apps` or `uninstall-apps`, or `system:setup:staging`), Shopware keeps the secrets of all its apps for 72 hours. It only does this when the shop's stored `APP_URL`, installation path and sales channel domains match where it runs, which is the case after **Move shop permanently**. `--start` prints these kept secrets, or the copy's current ones if it has not changed its shop ID yet.
+The copy keeps the secret even after it gets a new identity. Before a shop gets a new shop ID or removes its apps (`app:shop-id:change reinstall-apps` or `uninstall-apps`, or `system:setup:staging`), Shopware keeps the secrets of all its apps for 72 hours. It only does this when the shop's fingerprints still match, so Shopware would still send requests to its apps, see [Detecting a moved or copied shop](./app-registration-setup.md#detecting-a-moved-or-copied-shop). That is the case after **Move shop permanently**. `--start` prints these kept secrets, or the copy's current ones if it has not changed its shop ID yet.
 
 `--finish` signs a re-registration with each secret in turn and stops at the first one the app accepts. Production gets a new secret, and the copy's secret stops working. Apps built on the official SDKs still accept the copy's secret for 60 seconds after that.
 
