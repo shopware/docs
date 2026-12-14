@@ -167,7 +167,7 @@ The dry run changes nothing. For each record, it returns the current state in `f
 
 :::
 
-A call takes at most 100 transitions. Shopware checks the first action of every record before it applies anything, then applies the transitions one by one in the given order. There is no batch transaction: the call stops at the first failure, keeps the transitions applied before it, and reports each transition in `details.transitions` with the status `applied`, `failed`, or `notAttempted`.
+A call takes at most 100 transitions. Shopware checks the first action of every record before it applies anything, then applies the transitions one by one in the given order. There is no batch transaction: the call stops at the first failure, keeps the transitions applied before it, and reports each transition in `details.transitions` with the status `applied`, `failed`, `notAttempted`, or `indeterminate`. Never retry an `indeterminate` transition blindly: read the record first, because the transition may already be applied.
 
 Read `shopware://state-machines` to see all states and valid transition actions. The tool works for every entity with a state machine field. When an entity has more than one, name the field in `stateField`.
 
