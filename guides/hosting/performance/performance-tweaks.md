@@ -92,10 +92,11 @@ Available from Shopware 6.7.18.0.
 `SHOPWARE_DAL_INDEXING_BATCH_SIZE` accepts positive integers and defaults to `500`.
 It supplies the default for `shopware.dal.indexing_batch_size`.
 Product and category indexing after DAL writes, including products affected by category moves, uses this batch size for indexing messages and the affected updater read/write batches.
-Full DAL reindexing also uses it when an indexer does not specify its own iterator limit.
+Core DAL indexers also use this size during full reindexing.
+Custom indexers using `IteratorFactory::createIterator()` still fetch up to 50 IDs unless they pass an explicit limit.
 The setting applies to synchronous and queued indexing.
 
-To restore the previous default of 50 IDs per message and default iterator batch, set:
+To use batches of 50 IDs for indexing, set the following in `.env.local`.
 
 ```dotenv
 # .env.local
