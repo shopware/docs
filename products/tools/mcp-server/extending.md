@@ -8,19 +8,26 @@ meta:
 
 # Extending the MCP Server
 
-You can add three capability types to the MCP server: **tools**, **prompts**, and **resources**. There are three ways to implement them: as an **app** (webhook-based, works in Shopware Cloud), a **plugin** (in-process PHP, full DAL access), or a **Symfony bundle** (in-process, always active, no install lifecycle).
+You can add three capability types to the MCP server: **tools**, **prompts**, and **resources**. You can build them in three ways:
+
+- As an **app** (webhook-based, works in Shopware Cloud)
+- As a **plugin** (in-process PHP, full DAL access)
+- As a **Symfony bundle** (in-process, always active, no install lifecycle)
 
 :::info Compatibility with earlier Shopware versions
-This page describes Shopware 6.7.14.0 and later, where the feature flag is
-removed, the MCP server is always enabled, and tool groups and toolsets exist.
+This page describes Shopware 6.7.14.0 and later. In these versions:
 
-On a Shopware 6.7 version earlier than 6.7.14.0, enable the server by setting
-`MCP_SERVER=1` in the environment. Those versions have no tool groups, so
-`#[McpToolGroup]` does not exist yet and every allowed tool is advertised
+- The feature flag is removed.
+- The MCP server is always enabled.
+- Tool groups and toolsets exist.
+
+On a Shopware 6.7 version earlier than 6.7.14.0, set `MCP_SERVER=1` in the
+environment to enable the server. Those versions have no tool groups. So
+`#[McpToolGroup]` does not exist yet, and every allowed tool is advertised
 directly.
 
-Register extension capabilities normally in both cases. The flag controls the
-MCP server itself; extension services do not need a `shopware.feature` tag.
+In both cases, register extension capabilities as usual. The flag controls the
+MCP server itself. Extension services do not need a `shopware.feature` tag.
 See [Configuration](./configuration.md) for the full version matrix.
 :::
 
@@ -42,7 +49,13 @@ Tools let the AI agent call your code to take action or fetch data.
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-prefixed with the app name, and all tools from an active app form a toolset named after the app's technical name. Use `<required-privileges>` to list the ACL privileges the tool needs. Since 6.7.18.0, Shopware checks them before every call, and a caller that lacks one gets `missing_privilege`. Since 6.7.18.0, the optional `read-only` and `destructive` attributes of `<mcp-tool>` set the `readOnlyHint` and `destructiveHint` [tool annotations](../../../guides/plugins/apps/mcp-server.md#tool-annotations). Use `url="/..."` to route to an app script instead of an external URL.
+Declare the tool in `Resources/mcp.xml` and handle it with a webhook POST.
+
+- Shopware adds the app name as a prefix to the full tool name.
+- All tools from an active app form a toolset named after the app's technical name.
+- Use `<required-privileges>` to list the ACL privileges the tool needs. Since 6.7.18.0, Shopware checks them before every call. A caller that lacks one gets `missing_privilege`.
+- Since 6.7.18.0, the optional `read-only` and `destructive` attributes of `<mcp-tool>` set the `readOnlyHint` and `destructiveHint` [tool annotations](../../../guides/plugins/apps/mcp-server.md#tool-annotations).
+- Use `url="/..."` to route to an app script instead of an external URL.
 
 ```xml
 <mcp-tools>
@@ -59,7 +72,13 @@ Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-p
 </mcp-tools>
 ```
 
-Webhook response: return a JSON object, ideally following the `{"success": bool, "data": ...}` envelope. Report your own failures with `{"success": false, "error": "...", "code": "..."}`. Since 6.7.18.0, a response with an HTTP status outside 2xx and without that envelope, an empty body, or an unreachable endpoint fails the call with the code `app_error` and a generic message.
+Webhook response: return a JSON object, ideally in the `{"success": bool, "data": ...}` envelope. Report your own failures with `{"success": false, "error": "...", "code": "..."}`.
+
+Since 6.7.18.0, the call fails with the code `app_error` and a generic message in these cases:
+
+- The response has an HTTP status outside 2xx and no envelope.
+- The body is empty.
+- The endpoint can't be reached.
 
 → [Full app guide](../../../guides/plugins/apps/mcp-server.md): webhook protocol, signature verification, lifecycle
 
@@ -67,7 +86,7 @@ Webhook response: return a JSON object, ideally following the `{"success": bool,
 
 <Tab title="Plugin">
 
-PHP class with `#[McpTool]` on the class, tagged `shopware.mcp.tool` in `services.php`.
+Write a PHP class with `#[McpTool]` on the class. Tag it `shopware.mcp.tool` in `services.php`.
 
 ```php
 #[McpTool(name: 'swag-my-plugin-orders', title: 'Order List', description: 'List recent orders.')]
@@ -84,17 +103,20 @@ class OrdersTool extends McpToolResponse
 }
 ```
 
-Since 6.7.18.0, Shopware enforces the privileges declared with `#[McpToolRequires]` before the tool runs. Conditional arguments such as `whenArgument` or `exceptDryRun` limit a privilege to the calls that need it, see [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges). On earlier versions, also call `requirePrivilegeResult()` in the tool. An exception the tool does not handle is reported to the client with a code, such as `internal_error`, instead of the generic JSON-RPC error `-32603`, see [Unhandled exceptions](../../../guides/plugins/plugins/mcp-server.md#unhandled-exceptions).
+Since 6.7.18.0, Shopware checks the privileges declared with `#[McpToolRequires]` before the tool runs. Conditional arguments such as `whenArgument` or `exceptDryRun` limit a privilege to the calls that need it. See [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges). On earlier versions, also call `requirePrivilegeResult()` in the tool.
 
-Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
+If the tool doesn't handle an exception, the client gets a code such as `internal_error`. It does not get the generic JSON-RPC error `-32603`. See [Unhandled exceptions](../../../guides/plugins/plugins/mcp-server.md#unhandled-exceptions).
 
-`#[McpToolGroup]` is optional and accepts exactly one group. Without it,
-Shopware uses the longest hyphen-separated name prefix that the tool shares with
-another tool that also has no explicit group. For example,
-`swag-my-plugin-orders` and `swag-my-plugin-products` form the group
-`swag-my-plugin`. A tool without a longer shared prefix falls back to its first
-name segment, such as `swag`. Define the attribute explicitly when the inferred
-group should not change with the registered tool catalogue.
+Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated. See [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
+
+`#[McpToolGroup]` is optional and takes exactly one group. Without it,
+Shopware picks the group from the tool name. It uses the longest
+hyphen-separated name prefix that the tool shares with another tool that also
+has no explicit group. For example, `swag-my-plugin-orders` and
+`swag-my-plugin-products` form the group `swag-my-plugin`. A tool without a
+longer shared prefix falls back to its first name segment, such as `swag`.
+Set the attribute explicitly if the group should not change when the registered
+tool catalogue changes.
 
 → [Full plugin guide](../../../guides/plugins/plugins/mcp-server.md): class structure, DI, pitfalls, verification
 
@@ -102,7 +124,7 @@ group should not change with the registered tool catalogue.
 
 <Tab title="Bundle">
 
-Identical PHP class and `services.php` as a plugin. Load services unconditionally in the bundle's `build()` method:
+Use the same PHP class and `services.php` as for a plugin. Load the services unconditionally in the bundle's `build()` method:
 
 ```php
 public function build(ContainerBuilder $container): void
@@ -111,7 +133,7 @@ public function build(ContainerBuilder $container): void
 }
 ```
 
-Bundles have no install/activate lifecycle. They are always active when registered in `config/bundles.php`.
+Bundles have no install/activate lifecycle. Once registered in `config/bundles.php`, they are always active.
 
 → [Plugin guide](../../../guides/plugins/plugins/mcp-server.md): the PHP class and services.php patterns are identical
 
@@ -121,13 +143,13 @@ Bundles have no install/activate lifecycle. They are always active when register
 
 ## Prompts
 
-Prompts give the AI context and instructions before tool calls start. Return an array of `{role, content}` message objects.
+Prompts give the AI context and instructions before the tool calls start. Return an array of `{role, content}` message objects.
 
 <Tabs>
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`. The webhook body has the same shape as for tools: `tool` holds the prompt name and `arguments` is empty. Return an array of message objects:
+Declare the prompt in `Resources/mcp.xml`. The webhook body has the same shape as for tools: `tool` holds the prompt name, and `arguments` is empty. Return an array of message objects:
 
 ```xml
 <mcp-prompts>
@@ -148,7 +170,7 @@ Declare in `Resources/mcp.xml`. The webhook body has the same shape as for tools
 
 <Tab title="Plugin">
 
-PHP class with `#[McpPrompt]`, tagged `shopware.mcp.prompt`. No need to extend `McpToolResponse`.
+Write a PHP class with `#[McpPrompt]` and tag it `shopware.mcp.prompt`. You don't need to extend `McpToolResponse`.
 
 ```php
 #[McpPrompt(name: 'swag-my-plugin-context', title: 'My Plugin Context', description: 'Context for My Plugin tools.')]
@@ -169,7 +191,7 @@ class MyPluginContextPrompt
 
 <Tab title="Bundle">
 
-Identical to the plugin pattern. Register with `shopware.mcp.prompt` and load services unconditionally in `build()`.
+Same as the plugin pattern. Register with `shopware.mcp.prompt` and load the services unconditionally in `build()`.
 
 </Tab>
 
@@ -177,13 +199,13 @@ Identical to the plugin pattern. Register with `shopware.mcp.prompt` and load se
 
 ## Resources
 
-Resources expose read-only reference data via a URI without consuming the tool's call budget. Return `{uri, mimeType, text}`.
+Resources offer read-only reference data at a URI, without consuming the tool's call budget. Return `{uri, mimeType, text}`.
 
 <Tabs>
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). The webhook body has the same shape as for tools: `tool` holds the resource name and `arguments` holds the `uri`:
+Declare the resource in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). The webhook body has the same shape as for tools: `tool` holds the resource name, and `arguments` holds the `uri`:
 
 ```xml
 <mcp-resources>
@@ -207,7 +229,7 @@ Since 6.7.17.0, the response must be a JSON object with a `text` string or a bas
 
 <Tab title="Plugin">
 
-PHP class with `#[McpResource]`, tagged `shopware.mcp.resource`. Returns `array{uri, mimeType, text}`.
+Write a PHP class with `#[McpResource]` and tag it `shopware.mcp.resource`. It returns `array{uri, mimeType, text}`.
 
 ```php
 #[McpResource(uri: 'swag-my-plugin://config', name: 'swag-my-plugin-config',
@@ -231,7 +253,7 @@ class MyPluginConfigResource
 
 <Tab title="Bundle">
 
-Identical to the plugin pattern. Register with `shopware.mcp.resource` and load services unconditionally in `build()`.
+Same as the plugin pattern. Register with `shopware.mcp.resource` and load the services unconditionally in `build()`.
 
 </Tab>
 

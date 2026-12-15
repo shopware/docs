@@ -8,12 +8,12 @@ meta:
 
 # Examples
 
-Step-by-step workflows showing how the built-in tools and resources work together. Each section shows the sequence of tool calls an AI agent would make for a common task.
+These step-by-step workflows show how the built-in tools and resources work together. Each section shows the tool calls an AI agent makes, in order, for a common task.
 
 ## Exploring the data model
 
 **Discover all entity names:**
-Read the `shopware://entities` resource with no tool call needed.
+Read the `shopware://entities` resource. You don't need a tool call.
 
 **Understand an entity's fields and associations:**
 
@@ -25,9 +25,17 @@ Read the `shopware://entities` resource with no tool call needed.
 
 :::
 
-Use the schema result to understand which fields and association names are valid before building search criteria.
+Before you build search criteria, check the schema result to see which fields and association names are valid.
 
-Since 6.7.18.0, fields also carry a `description`, `readOnly`, `maxLength`, `requiredOnCreate`, and `allowedValues` with `strict` where they apply. To also see the values an extension stored outside `allowedValues`, request them. This needs the `read` privilege of the entity:
+Since 6.7.18.0, fields also carry these keys where they apply:
+
+- `description`
+- `readOnly`
+- `maxLength`
+- `requiredOnCreate`
+- `allowedValues` with `strict`
+
+Extensions can store values outside `allowedValues`. To see them too, request them. This needs the `read` privilege of the entity:
 
 ::: code-group
 
@@ -37,7 +45,7 @@ Since 6.7.18.0, fields also carry a `description`, `readOnly`, `maxLength`, `req
 
 :::
 
-A field with a non-strict list then has `storedValues`, for example `category.type` with values that extensions added next to `page`, `link`, and `folder`.
+A field with a non-strict list then has `storedValues`. For example, `category.type` lists the values that extensions added next to `page`, `link`, and `folder`.
 
 ## Searching for products
 
@@ -74,7 +82,7 @@ A field with a non-strict list then has `storedValues`, for example `category.ty
 
 :::
 
-Continue incrementing `page` until `page * limit >= _meta.total`.
+Keep increasing `page` until `page * limit >= _meta.total`.
 
 **Select specific fields with explicit includes:**
 
@@ -104,7 +112,7 @@ Continue incrementing `page` until `page * limit >= _meta.total`.
 
 :::
 
-Since 6.7.18.0, state changes go through `shopware-state-transition` in the `state` toolset. It replaces the deprecated `shopware-order-state`, which is no longer returned by `shopware-tool-search` and will be removed in a future release. The tool takes record IDs, not order numbers, so find them first. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
+Since 6.7.18.0, you change states with `shopware-state-transition` in the `state` toolset. It replaces the deprecated `shopware-order-state`. `shopware-tool-search` no longer returns the old tool, and it will be removed in a future release. The tool takes record IDs, not order numbers, so find them first. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
 
 **Find the IDs of an order, its transactions, and its deliveries:**
 
@@ -129,7 +137,11 @@ Since 6.7.18.0, state changes go through `shopware-state-transition` in the `sta
 
 :::
 
-The dry run changes nothing. For each record, it returns the current state in `from`, whether the action is valid in `actionValid`, and the `availableTransitions`.
+The dry run changes nothing. For each record, it returns:
+
+- The current state in `from`
+- Whether the action is valid, in `actionValid`
+- The `availableTransitions`
 
 **Execute the shipment:**
 
@@ -167,7 +179,15 @@ The dry run changes nothing. For each record, it returns the current state in `f
 
 :::
 
-A call takes at most 100 transitions. Shopware checks the first action of every record before it applies anything, then applies the transitions one by one in the given order. There is no batch transaction: the call stops at the first failure, keeps the transitions applied before it, and reports each transition in `details.transitions` with the status `applied`, `failed`, `notAttempted`, or `indeterminate`. Never retry an `indeterminate` transition blindly: read the record first, because the transition may already be applied.
+A call takes at most 100 transitions. Before it applies anything, Shopware checks the first action of every record. Then it applies the transitions one by one, in the given order.
+
+There is no batch transaction. On the first failure:
+
+- The call stops.
+- Transitions applied before the failure stay applied.
+- `details.transitions` reports each transition with the status `applied`, `failed`, `notAttempted`, or `indeterminate`.
+
+Never retry an `indeterminate` transition blindly. Read the record first, because the transition may already be applied.
 
 Read `shopware://state-machines` to see all states and valid transition actions. The tool works for every entity with a state machine field. When an entity has more than one, name the field in `stateField`.
 
@@ -221,7 +241,7 @@ Read `shopware://state-machines` to see all states and valid transition actions.
 
 Use `shopware://currencies` to find `currencyId`. Use `shopware-entity-search` on `tax` to find `taxId`.
 
-Since 6.7.18.0, pass `"mode": "create"` to make sure the call only creates records. It fails, and writes nothing, if a record with the given id already exists. The result names the operation of each record:
+Since 6.7.18.0, pass `"mode": "create"` to make sure the call only creates records. If a record with the given id already exists, the call fails and writes nothing. The result names the operation of each record:
 
 ::: code-group
 
@@ -240,7 +260,7 @@ Since 6.7.18.0, pass `"mode": "create"` to make sure the call only creates recor
 
 :::
 
-A typo in a field name fails the whole call, in the dry run and in the real write. The error points to the field and suggests the closest one:
+A typo in a field name fails the whole call, both in the dry run and in the real write. The error points to the field and suggests the closest match:
 
 ```json
 {"error": {"code": "unknown_field",
@@ -263,11 +283,11 @@ A typo in a field name fails the whole call, in the dry run and in the real writ
 
 :::
 
-With `"mode": "update"`, the call fails instead of creating a new product when the id does not exist. Without `mode`, the default `upsert` creates or updates each record, depending on whether it exists.
+With `"mode": "update"`, the call fails if the id does not exist. It does not create a new product. Without `mode`, the default `upsert` creates each record that doesn't exist and updates each one that does.
 
 **Change many records in one call (preview first):**
 
-For imports and bulk changes, use `shopware-entity-sync`. This example adds a category to two products and removes another category from one of them. A many-to-many link is removed by a delete on the mapping entity:
+For imports and bulk changes, use `shopware-entity-sync`. This example adds a category to two products and removes another category from one of them. To remove a many-to-many link, delete it on the mapping entity:
 
 ::: code-group
 
@@ -280,7 +300,12 @@ For imports and bulk changes, use `shopware-entity-sync`. This example adds a ca
 
 :::
 
-The dry run runs every operation in one transaction and rolls it back. It reports for each record whether it would be inserted, updated, or deleted, and changes nothing. If a record fails, the error names it with `recordIndex`, counted across the whole batch, and its operation key in `details.operation`. Call again with `"dryRun": false` to write. See [shopware-entity-sync](./tools-reference.md#shopware-entity-sync).
+The dry run runs every operation in one transaction and then rolls it back, so it changes nothing. For each record, it reports whether it would be inserted, updated, or deleted. If a record fails, the error names it in two ways:
+
+- `recordIndex`, counted across the whole batch
+- Its operation key in `details.operation`
+
+To write, call again with `"dryRun": false`. See [shopware-entity-sync](./tools-reference.md#shopware-entity-sync).
 
 ## Analytics and reporting
 
@@ -379,4 +404,14 @@ Read `shopware://state-machines` to see all states and valid transition actions 
 
 ## Merchant workflow tools
 
-Higher-level tools for merchant operations (order summaries, customer lookup, product creation with human-readable parameters, revenue and bestseller reports, storefront search, cart management, and checkout flows) are provided by the [SwagMcpMerchantTools](./shopware-extensions.md#swagmcpmerchanttools) plugin under the `merchant-*` namespace. Refer to that plugin's documentation for examples.
+The [SwagMcpMerchantTools](./shopware-extensions.md#swagmcpmerchanttools) plugin adds higher-level tools for merchant operations under the `merchant-*` namespace:
+
+- Order summaries
+- Customer lookup
+- Product creation with human-readable parameters
+- Revenue and bestseller reports
+- Storefront search
+- Cart management
+- Checkout flows
+
+That plugin's documentation has examples.

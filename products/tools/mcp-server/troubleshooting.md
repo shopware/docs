@@ -15,7 +15,7 @@ meta:
 | Symptom                                                                             | Likely cause                                                                              | Fix                                                                                                                                                                               |
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Authentication failed. Configure your MCP client...`                               | Wrong or missing credentials                                                              | Check `sw-access-key` / `sw-secret-access-key` in your client config                                                                                                              |
-| HTTP 401 with JSON-RPC code `-32001`                                                | Bearer token missing, invalid, or expired                                                 | Send a bearer token if it is missing, otherwise get a new one; the message names the reason                                                                                       |
+| HTTP 401 with JSON-RPC code `-32001`                                                | Bearer token missing, invalid, or expired                                                 | Send a bearer token if it is missing, or get a new one. The message names the reason                                                                                              |
 | `ECONNREFUSED` or "fetch failed"                                                    | Server not running or wrong URL                                                           | Start Shopware and verify the URL in your client config                                                                                                                           |
 | Client shows "Needs authentication" after failed connect                            | Client fell back to `/register` OAuth endpoint                                            | Verify the credentials and ensure the URL ends with `/api/_mcp`                                                                                                                   |
 | HTTP 429 `MCP endpoint throttled for N seconds.`                                    | Rate limit `mcp_admin_api` or `mcp_store_api` exceeded                                    | Wait the given time, or raise the limit, see [Rate limiting](./configuration.md#rate-limiting)                                                                                    |
@@ -40,7 +40,7 @@ meta:
 | `Prompt "X" is not enabled in your MCP allowlist.`   | Prompt not in the effective allowlist                                                                       | Enable it under Settings → Integrations → Edit MCP Allowlist, or on the user detail page                                                             |
 | `missing_privilege`, `Missing privilege: …`          | The role lacks a privilege the call needs. Since 6.7.18.0, checked before the tool runs, also for app tools | Grant the privileges listed in `details.privileges` to the role, or use `--admin`. See [ACL and permissions](./configuration.md#acl-and-permissions) |
 | `shopware-mcp-feedback` is not in `tools/list`       | Tool not in the effective allowlist, or `feedback_tool_enabled` is `false`                                  | Select it in the allowlist, see [Feedback tool](./configuration.md#feedback-tool)                                                                    |
-| Admin integration but tool still blocked             | Tool is not in the integration allowlist, and an unset allowlist allows nothing since 6.7.16.0              | Admin bypasses ACL only; select the tool in the integration allowlist                                                                                |
+| Admin integration but tool still blocked             | Tool is not in the integration allowlist, and an unset allowlist allows nothing since 6.7.16.0              | Admin only bypasses ACL. Select the tool in the integration allowlist                                                                                |
 | Tool search returns every tool for an admin user     | Admin user login bypasses the per-user allowlist                                                            | Use a non-admin user when the per-user allowlist must apply                                                                                          |
 
 ### Discovery and toolsets
@@ -98,26 +98,26 @@ meta:
 Your MCP client cannot reach the Shopware server.
 
 1. Start the Shopware server (Docker, ddev, or your usual local setup).
-2. Verify the URL in your MCP client config matches how you access the shop (host and port).
-3. For local development, confirm the shop is reachable at the same URL in a browser before retrying the MCP client.
+2. Check that the URL in your MCP client config matches how you open the shop (host and port).
+3. For local development, open the same URL in a browser first. Retry the MCP client once the shop loads there.
 
 ### Client shows "Needs authentication" or falls back to `/register`
 
-Some MCP clients (e.g., Cursor) follow the OAuth 2.0 dynamic client registration flow when the primary connection fails. They automatically POST to `{server-origin}/register`, expecting a JSON error response. Shopware handles this and returns a structured error so the client can display a "Needs authentication" state instead of an opaque connection failure.
+Some MCP clients (for example, Cursor) switch to the OAuth 2.0 dynamic client registration flow when the first connection fails. They send a POST to `{server-origin}/register` and expect a JSON error response. Shopware answers with a structured error. The client can then show "Needs authentication" instead of an unclear connection failure.
 
-If you see this state, the root cause is in your credentials or URL, not the fallback itself:
+If you see this state, the cause is in your credentials or URL, not in the fallback itself:
 
 1. Confirm your `sw-access-key` starts with `SWIA` (integration access key, not a user or sales channel key).
 2. Confirm your `sw-secret-access-key` matches the secret shown when the integration was created.
 3. Confirm the URL in your client config ends with `/api/_mcp` (not `/api/_action/mcp/tools` or the shop root).
 
-Since Shopware 6.7.17.0, clients can sign in with OAuth instead of integration credentials, see [OAuth login](./oauth.md).
+Since Shopware 6.7.17.0, clients can sign in with OAuth instead of integration credentials. See [OAuth login](./oauth.md).
 
 ## Client-specific issues
 
 ### Claude Code: "Does not adhere to MCP server configuration schema"
 
-Claude Code requires `"type": "http"` in `.mcp.json`. The MCP spec transport name is `"streamable-http"`, which other clients accept, but Claude Code only accepts the shorter `"http"` form. Change your config:
+Claude Code needs `"type": "http"` in `.mcp.json`. The MCP spec names the transport `"streamable-http"`, and other clients accept that. Claude Code only accepts the shorter `"http"`. Change your config:
 
 ```json
 {
@@ -138,7 +138,7 @@ Claude Code requires `"type": "http"` in `.mcp.json`. The MCP spec transport nam
 
 ### Tool missing from `bin/console debug:mcp`
 
-If a tool does not appear in the `debug:mcp` output, it will also be missing from the live endpoint.
+If a tool is missing from the `debug:mcp` output, it is also missing from the live endpoint.
 
 **For plugin tools:**
 
@@ -150,20 +150,20 @@ If a tool does not appear in the `debug:mcp` output, it will also be missing fro
 **For core/bundle tools:**
 
 - Confirm the service has the correct DI tag (`shopware.mcp.tool`, or `shopware.store_api_mcp.tool` for the Store API)
-- Check the warning below the `debug:mcp` tool list. It names capabilities that carry an MCP attribute but that no server exposes. `bin/console debug:mcp --native` shows the same for prompts and resources.
-- On 6.7.14.x and earlier, confirm the directory is listed in `scan_dirs` in `config/packages/mcp.php`. Since 6.7.15.0, capabilities are registered from their tag and `scan_dirs` no longer exists.
+- Check the warning below the `debug:mcp` tool list. It names capabilities that have an MCP attribute but that no server exposes. `bin/console debug:mcp --native` shows the same for prompts and resources.
+- On 6.7.14.x and earlier, confirm the directory is listed in `scan_dirs` in `config/packages/mcp.php`. Since 6.7.15.0, Shopware registers capabilities from their tag, and `scan_dirs` no longer exists.
 
 ## Authentication issues
 
 ### HTTP 401 with JSON-RPC code `-32001`
 
-Since Shopware 6.7.15.0, `/api/_mcp` answers a missing, invalid, or expired bearer token with HTTP 401 and the JSON-RPC error code `-32001`. The message contains the OAuth reason, for example `Missing "Authorization" header` or `Access token is expired`. Clients that support token refresh use this status to request a new token.
+Since Shopware 6.7.15.0, `/api/_mcp` answers a missing, invalid, or expired bearer token with HTTP 401 and the JSON-RPC error code `-32001`. The message gives the OAuth reason, for example `Missing "Authorization" header` or `Access token is expired`. Clients that support token refresh then request a new token.
 
-Before 6.7.15.0, the same cases returned HTTP 500 with the code `-32000`, which clients treated as a server outage. `/store-api/_mcp` already answered with 401.
+Before 6.7.15.0, the same cases returned HTTP 500 with the code `-32000`. Clients treated that as a server outage. `/store-api/_mcp` already answered with 401.
 
 ## Security layers
 
-The MCP endpoint passes every request through three independent security layers. A request must clear all three before a capability executes:
+Every request to the MCP endpoint goes through three independent security layers. A capability only runs when the request passes all three:
 
 ```mermaid
 flowchart LR
@@ -176,14 +176,28 @@ flowchart LR
  D -- pass --> F([Capability executes])
 ```
 
-**Authentication (Layer 1):** Pass `sw-access-key` and `sw-secret-access-key` headers. Obtain credentials from Settings → Integrations.
+**Authentication (Layer 1):** Send the `sw-access-key` and `sw-secret-access-key` headers. Get the credentials from Settings → Integrations.
 
-**MCP Allowlist (Layer 2):** Allowlists are scoped per user or integration: each integration has its own allowlist under **Settings → Integrations → Edit MCP Allowlist**, and each user has their own under **Settings → Users & Permissions → [user] → MCP tool allowlist**. An array lists the accessible capabilities of a type, and an empty array `[]` means none are accessible. Since Shopware 6.7.16.0, an unset allowlist or a `null` type also means none are accessible. Before 6.7.16.0, it meant all of them. The three server-owned discovery tools remain available, but cannot expose or enable tools denied by the effective allowlist. The `admin` flag on an integration does **not** bypass the allowlist; it only bypasses layer 3 (ACL). A rejected call is a JSON-RPC error with code `-32001` and HTTP status 200. The same code with HTTP 401 means an authentication problem instead.
+**MCP Allowlist (Layer 2):** Each user and each integration has its own allowlist:
 
-Which allowlist applies depends on the auth method: integration credentials use the integration allowlist; user access keys and user bearer tokens use the per-user allowlist; admin user accounts (`admin = true`) bypass the allowlist entirely. When an app forwards `sw-app-user-id` alongside integration credentials (e.g., Copilot), Shopware applies the **intersection** of the integration and user allowlists.
+- Integrations: **Settings → Integrations → Edit MCP Allowlist**
+- Users: **Settings → Users & Permissions → [user] → MCP tool allowlist**
 
-Bearer tokens obtained through the Administration login (`client_id = administration`) resolve to the logged-in user. They use that user's allowlist, and an admin user bypasses it. Test allowlist behavior with integration credentials or with a non-admin user, never with a token copied out of the Administration session of an admin user.
+For each capability type, an array lists the capabilities the caller can reach. An empty array `[]` means none. Since Shopware 6.7.16.0, an unset allowlist or a `null` type also means none. Before 6.7.16.0, it meant all of them.
 
-The Store API endpoint has no allowlist layer at all — see [Store API MCP](./store-api.md).
+The three server-owned discovery tools stay available. They can't expose or enable tools that the effective allowlist denies. The `admin` flag on an integration does **not** bypass the allowlist. It only bypasses layer 3 (ACL).
 
-**ACL (Layer 3):** Even if a capability is in the allowlist, the ACL role of the integration or user must have the required entity-level permissions. Since Shopware 6.7.18.0, `/api/_mcp` checks the privileges a tool declares before the tool runs, for core, plugin, bundle, and app tools. A denied call is a tool error with the code `missing_privilege`, and `details.privileges` lists the missing privileges. See [ACL and permissions](./configuration.md#acl-and-permissions).
+A rejected call is a JSON-RPC error with code `-32001` and HTTP status 200. The same code with HTTP 401 means an authentication problem instead.
+
+Which allowlist applies depends on how the caller authenticates:
+
+- Integration credentials use the integration allowlist.
+- User access keys and user bearer tokens use the per-user allowlist.
+- Admin user accounts (`admin = true`) bypass the allowlist entirely.
+- When an app sends `sw-app-user-id` together with integration credentials (for example, Copilot), Shopware applies the **intersection** of the integration and user allowlists.
+
+Bearer tokens from the Administration login (`client_id = administration`) belong to the logged-in user. They use that user's allowlist, and an admin user bypasses it. So test allowlist behavior with integration credentials or a non-admin user. Never use a token copied from an admin user's Administration session.
+
+The Store API endpoint has no allowlist layer at all. See [Store API MCP](./store-api.md).
+
+**ACL (Layer 3):** A capability in the allowlist still needs the required entity-level permissions in the ACL role of the integration or user. Since Shopware 6.7.18.0, `/api/_mcp` checks the privileges a tool declares before the tool runs. This covers core, plugin, bundle, and app tools. A denied call is a tool error with the code `missing_privilege`, and `details.privileges` lists the missing privileges. See [ACL and permissions](./configuration.md#acl-and-permissions).
