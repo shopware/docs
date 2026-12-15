@@ -225,13 +225,7 @@ There are a few different cache clearing commands:
 
 1. `bin/console cache:clear` - Clears and warms up the application cache (In versions before 6.7 this command also cleared the HTTP cache)
 2. `bin/console cache:clear:all` - Clears everything, including application cache, cache pools, HTTP cache, and other kernel cache directories (Since version 6.6.8)
-3. `bin/console cache:clear:http` - Clears the reverse proxy cache if enabled, if not it clears the `http` cache pool (Since version 6.6.10)
+3. `bin/console cache:clear:http` - Clears the reverse proxy cache if enabled, if not, it clears the `http` cache pool (Since version 6.6.10)
 4. `bin/console cache:pool:clear --all` - Clears only the object cache (Useful for when you don't want to clear the http cache, pre-version 6.6.10)
 
 If you only want to clear the http cache, use `bin/console cache:clear:http`
-
-::: warning
-`bin/console cache:clear` will also clear the HTTP cache.
-If this is not intended, you should manually delete the `var/cache` folder.
-The object cache can be cleared with `bin/console cache:pool:clear --all` explicitly.
-:::
