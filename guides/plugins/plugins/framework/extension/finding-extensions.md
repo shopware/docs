@@ -201,13 +201,13 @@ final class CheckoutPlaceOrderExtension extends Extension
 #### CmsSlotsDataEnrichExtension
 
 **Purpose**: Enrich CMS slot data before rendering
-**Event Name**: `cms.slots.data-enrich`
+**Event Name**: `cms-slots-data.enrich`
 **Return Type**: `CmsSlotCollection`
 
 ```php
 final class CmsSlotsDataEnrichExtension extends Extension
 {
-    public const NAME = 'cms.slots.data-enrich';
+    public const NAME = 'cms-slots-data.enrich';
 
     public function __construct(
         public readonly CmsSlotCollection $slots,

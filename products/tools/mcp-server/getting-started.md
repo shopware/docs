@@ -2,30 +2,24 @@
 nav:
   title: Getting Started
   position: 20
-
+meta:
+  description: Connect Claude Desktop, Claude Code, Cursor, or Codex to the Shopware MCP server using integration credentials or OAuth, MCP allowlists, and tool discovery.
 ---
 
 # Getting Started
 
-This guide walks you through connecting an AI client to a Shopware shop using the built-in MCP server.
+This guide walks you through connecting an AI client to a Shopware shop using the built-in MCP server. It uses integration credentials, which the client sends as HTTP headers.
+
+:::info Sign in with OAuth instead
+Since Shopware 6.7.17.0, MCP clients can also sign in with an Administration user through OAuth. Use this for custom connectors in claude.ai. See [OAuth login](./oauth.md).
+:::
 
 ## Prerequisites
 
-- Shopware 6.7 or later
+- Shopware 6.7.14.0 or later. On 6.7.11.0 to 6.7.13.x, set `MCP_SERVER=1` in your `.env` file first and skip the discovery section below. See [Configuration](./configuration.md). Selecting toolsets in the connection URL requires 6.7.15.0 or later.
 - `symfony/mcp-bundle` installed — verify with `composer show symfony/mcp-bundle`. If it is missing, ensure it is listed as a dependency in `composer.json` and run `composer install`.
-- The `MCP_SERVER` feature flag enabled (see [Configuration](./configuration.md))
 
-## Step 1: Enable the feature flag
-
-Add the following to your `.env` file:
-
-```bash
-MCP_SERVER=1
-```
-
-This activates the MCP endpoint at `/api/_mcp` and registers all tools, resources, and prompts.
-
-## Step 2: Create an integration
+## Step 1: Create an integration
 
 Create a Shopware integration for the MCP client. The integration provides the credentials the client will use to authenticate.
 
@@ -42,7 +36,27 @@ SHOPWARE_SECRET_ACCESS_KEY=...
 
 :::info Restrict access
 The `--admin` flag grants full Admin API access. For production use, omit `--admin`, create a dedicated ACL role with only the required permissions, and assign it to the integration. See [Configuration](./configuration.md#acl-and-permissions) for details.
+
+The `--admin` flag does not bypass the MCP allowlist.
 :::
+
+## Step 2: Select capabilities for the integration
+
+Since Shopware 6.7.16.0, a new integration may call nothing. Its client connects, but the discovery tools find no tools until you select capabilities. Before 6.7.16.0, an integration without an allowlist may call all registered tools, resources, and prompts, and you can skip this step.
+
+1. Go to **Settings → Integrations**, open the context menu for your integration, and select **Edit MCP Allowlist**:
+
+   <img src="../../../assets/mcp-integrations-edit-mcp-allowlist.png" alt="Edit MCP Allowlist action in the Integrations list" width="700">
+
+2. Select the tools, resources, and prompts this integration should use, and save. On versions before 6.7.16.0, disable the **All** toggle of a capability type first:
+
+   <img src="../../../assets/mcp-allowlist-clean.png" alt="Capability selection modal" width="500">
+
+When a tool is enabled, its declared dependencies are automatically included. For example, enabling `shopware-entity-delete` also enables `shopware-entity-search` and `shopware-entity-schema` because they are required for it to work.
+
+Users have their own allowlist. Go to **Settings → Users & Permissions**, open the user detail page, and manage the **MCP tool allowlist** card at the bottom of the page. It applies when the user authenticates via a user access key, a bearer token, or [OAuth](./oauth.md). Admin users bypass the allowlist entirely.
+
+See [Configuration](./configuration.md) for the global `allowed_tools` safety switch and the full reference of [allowlists per user or integration](./configuration.md#per-principal-allowlist).
 
 ## Step 3: Configure your AI client
 
@@ -51,7 +65,7 @@ The `--admin` flag grants full Admin API access. For production use, omit `--adm
 Both clients use `"type": "streamable-http"`. Add the following config to the appropriate file:
 
 | Client                   | Config file                                                       |
-|--------------------------|-------------------------------------------------------------------|
+| ------------------------ | ----------------------------------------------------------------- |
 | Claude Desktop (macOS)   | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json`                     |
 | Cursor (project)         | `.cursor/mcp.json` in your project root                           |
@@ -66,9 +80,9 @@ Both clients use `"type": "streamable-http"`. Add the following config to the ap
             "headers": {
                 "sw-access-key": "SWIA...",
                 "sw-secret-access-key": "..."
- }
- }
- }
+            }
+        }
+    }
 }
 ```
 
@@ -85,9 +99,9 @@ Claude Code uses `"type": "http"` — the MCP spec calls the transport `"streama
             "headers": {
                 "sw-access-key": "SWIA...",
                 "sw-secret-access-key": "..."
- }
- }
- }
+            }
+        }
+    }
 }
 ```
 
@@ -95,7 +109,7 @@ Or register via CLI:
 
 ```bash
 claude mcp add --transport http shopware http://localhost:8000/api/_mcp \
- --header "sw-access-key: SWIA..." \
+  --header "sw-access-key: SWIA..." \
   --header "sw-secret-access-key: ..."
 ```
 
@@ -135,7 +149,51 @@ Verify the server is working with the CLI:
 bin/console debug:mcp
 ```
 
-This lists all registered tools, prompts, and resources, the same view that the AI client sees.
+This lists every registered tool of both MCP servers. Use `bin/console debug:mcp --native` to list prompts and resources. A fresh AI client session initially receives only the discovery tools described in the following section.
+
+## Discover tools on demand
+
+Shopware keeps the initial tool surface small, regardless of how many tools an integration is allowed to call. A fresh session advertises these discovery tools:
+
+- `shopware-tool-search`: Find relevant allowed tools from a free-text query.
+- `shopware-toolsets-list`: List the toolsets of allowed tools that can be enabled.
+- `shopware-toolset-enable`: Enable one toolset for the current MCP session.
+
+The discovery tools only return capabilities from the allowlist you selected in [Step 2](#step-2-select-capabilities-for-the-integration).
+
+When no advertised tool matches the task:
+
+1. Call `shopware-tool-search` with a description of the required capability.
+2. If the client cannot call a returned tool definition directly, call `shopware-toolsets-list` to find its toolset.
+3. Enable the toolset with `shopware-toolset-enable`.
+4. Refresh `tools/list`. Clients that support `notifications/tools/list_changed` do this automatically; other clients must refresh manually.
+
+Enabled toolsets remain active only for the current MCP session and are tracked by the `Mcp-Session-Id` header. The same discovery flow applies to the Admin API endpoint (`/api/_mcp`) and the [Store API endpoint](./store-api.md) (`/store-api/_mcp`).
+
+The toolset names shipped by core are listed in the [Tools Reference](./tools-reference.md#toolsets).
+
+### Select toolsets when connecting
+
+Some clients read `tools/list` only once per connection and ignore `notifications/tools/list_changed`. claude.ai is one of them. In these clients, a toolset enabled during the conversation never becomes visible.
+
+Since Shopware 6.7.15.0, you can name toolsets in the URL the client connects to. Their tools are then part of the first `tools/list`:
+
+```text
+https://your-shop.example.com/api/_mcp?toolsets=order,media
+https://your-shop.example.com/api/_mcp?toolsets=all
+```
+
+- Separate toolset names with commas. `all` selects every toolset the user or integration may see.
+- Unknown names are ignored. A malformed parameter never makes `tools/list` fail.
+- The selection is read from every request and is not stored. No session is required, and nothing expires.
+- The parameter only changes which tools are advertised. The MCP allowlist and the ACL role still decide what may be called, so a toolset outside the allowlist stays hidden.
+- Without the parameter, the endpoint behaves as before.
+
+The Store API endpoint accepts the same parameter, for example `/store-api/_mcp?toolsets=store-api`.
+
+Prefer a short list of focused toolsets over `all`. Every advertised tool uses space in the agent's context window, and `tools/list` is paginated with 50 entries per page. A client that ignores `nextCursor` sees only the first page.
+
+Since 6.7.17.0, the endpoints can also serve a newer, stateless protocol revision. It is off by default, see [Protocol revisions](./configuration.md#protocol-revisions).
 
 ## Authentication methods
 
@@ -143,27 +201,15 @@ This lists all registered tools, prompts, and resources, the same view that the 
 
 Pass `sw-access-key` and `sw-secret-access-key` as HTTP headers. Credentials are valid as long as the integration exists, with no token expiration or manual refresh required.
 
+### OAuth login
+
+Since 6.7.17.0, MCP clients can also sign in to `/api/_mcp` with OAuth, see [OAuth login](./oauth.md).
+
 ### Bearer token
 
-Standard Admin API OAuth bearer tokens also work. Obtain one via the `/api/oauth/token` endpoint. Tokens expire (default: 10 minutes), so integration credentials are preferred for persistent MCP clients. When authenticated via bearer token, the user's per-user allowlist applies (configured under **Settings → Users & Permissions → [user] → MCP Tool Allowlist**).
+Standard Admin API OAuth bearer tokens also work. Obtain one via the `/api/oauth/token` endpoint. Tokens expire (default: 10 minutes), so integration credentials are preferred for persistent MCP clients. When authenticated via bearer token, the user's per-user allowlist applies (configured under **Settings → Users & Permissions → [user] → MCP tool allowlist**).
 
-## Controlling which capabilities are available
-
-By default, an admin integration can call all registered tools, resources, and prompts. To restrict access:
-
-**Per integration** — Go to **Settings → Integrations**, open the context menu for your integration, and select **Edit MCP Allowlist**:
-
-   <img src="../../../assets/mcp-integrations-edit-mcp-allowlist.png" alt="Edit MCP Allowlist action in the Integrations list" width="700">
-
-Disable the toggle for each capability type and select only the tools, resources, and prompts this integration should use:
-
-   <img src="../../../assets/mcp-allowlist-clean.png" alt="Capability selection modal" width="500">
-
-**Per user** — Go to **Settings → Users & Permissions**, open the user detail page, and manage the **MCP Tool Allowlist** card at the bottom of the page. This allowlist applies when the user authenticates via a user access key or bearer token. Admin users bypass the allowlist entirely.
-
-When a tool is enabled, its declared dependencies are automatically included. For example, enabling `shopware-entity-delete` also enables `shopware-entity-search` and `shopware-entity-schema` because they are required for it to work.
-
-See [Configuration](./configuration.md) for the global `allowed_tools` safety switch, the full per-principal allowlist reference, and session store options.
+A missing, invalid, or expired token is answered with HTTP 401 and the JSON-RPC error code `-32001`. The message includes the reason, such as `Access token is expired`, so the client can refresh the token. Before Shopware 6.7.15.0, `/api/_mcp` answered these cases with HTTP 500 and `-32000`.
 
 ## Try your first prompts
 

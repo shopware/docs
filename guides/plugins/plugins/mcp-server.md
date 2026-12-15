@@ -17,6 +17,12 @@ Use a plugin when:
 
 For remote/webhook-based capabilities, see [Extending via App](../apps/mcp-server.md). For a side-by-side comparison of all three extension types, see [Extending the MCP Server](../../../products/tools/mcp-server/extending.md).
 
+:::info Version requirements
+This guide describes Shopware 6.7.14.0 and later. Earlier 6.7 versions need `MCP_SERVER=1` in the environment and have no tool groups or toolsets, so skip [Step 2](#step-2-assign-a-tool-group) there. See [Configuration](../../../products/tools/mcp-server/configuration.md) for details.
+
+The examples use APIs added in 6.7.17.0: the `McpToolResponse` helpers that end in `Result`, such as `successResult()`, and the `description` argument of `#[McpToolGroup]`. On earlier versions, return the string of `success()` and `error()` instead, see [Returning a string is deprecated](#returning-a-string-is-deprecated), and leave out the `description` argument. The `annotations` argument of `#[McpTool]` comes from the MCP SDK and also works on 6.7.16.0.
+:::
+
 ## Naming convention
 
 All capability names must only contain `a-zA-Z0-9_-` (no dots). Use a hyphen-separated vendor prefix to avoid conflicts:
@@ -44,7 +50,7 @@ custom/plugins/SwagMyPlugin/
 
 ## Step 1: Create the tool class
 
-The `#[McpTool]` attribute must be on the **class**, not on `__invoke()`. Extend `McpToolResponse` to get consistent response envelopes and built-in helpers.
+The example needs Shopware 6.7.17.0 or later, see [Version requirements](#extending-the-mcp-server-via-plugin). The `#[McpTool]` attribute must be on the **class**, not on `__invoke()`. Extend `McpToolResponse` to get the helpers that build the result, and return a `McpToolResult`.
 
 ```php
 <?php declare(strict_types=1);
@@ -52,14 +58,24 @@ The `#[McpTool]` attribute must be on the **class**, not on `__invoke()`. Extend
 namespace Swag\MyPlugin\Mcp\Tool;
 
 use Mcp\Capability\Attribute\McpTool;
+use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 
-#[McpTool(name: 'swag-my-plugin-orders', title: 'Order List', description: 'List recent orders for a given customer email.')]
+#[McpTool(
+    name: 'swag-my-plugin-orders',
+    title: 'Order List',
+    description: 'List recent orders for a given customer email.',
+    annotations: new ToolAnnotations(readOnlyHint: true),
+)]
+#[McpToolGroup('swag-my-plugin', description: 'Orders and customers of My Plugin. Enable it for questions about a customer\'s orders.')]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolRequires('order:read')]
 class MyTool extends McpToolResponse
@@ -70,10 +86,15 @@ class MyTool extends McpToolResponse
     ) {
     }
 
-    public function __invoke(string $email, int $limit = 10): string
+    public function __invoke(
+        #[Schema(description: 'The customer\'s email address.')]
+        string $email,
+        #[Schema(description: 'How many orders to return, newest first.')]
+        int $limit = 10,
+    ): McpToolResult
     {
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilege($context, 'order:read')) {
+        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
             return $error;
         }
 
@@ -83,9 +104,9 @@ class MyTool extends McpToolResponse
 
         $orders = $this->orderRepository->search($criteria, $context);
 
-        return $this->success(
-            $orders->map(fn($o) => ['id' => $o->getId(), 'orderNumber' => $o->getOrderNumber()]),
-            ['total' => $orders->getTotal()]
+        return $this->successResult(
+            array_values($orders->map(fn($o) => ['id' => $o->getId(), 'orderNumber' => $o->getOrderNumber()])),
+            ['total' => $orders->getTotal()],
         );
     }
 }
@@ -97,13 +118,85 @@ class MyTool extends McpToolResponse
 - `title` is optional. When set, MCP clients (Claude Desktop, Cursor, etc.) display it in their tool list instead of the machine-readable `name`. Omit it if you have no better label to offer.
 - Names must only contain `a-zA-Z0-9_-`.
 - Parameter types on `__invoke()` are mapped to JSON schema. Supported: `string`, `int`, `float`, `bool`. Default values make parameters optional.
+- Describe each parameter with `#[Schema(description: '...')]` from `Mcp\Capability\Attribute\Schema` on the `__invoke()` parameter. The MCP SDK copies the text into the parameter's `description` in `inputSchema`. A `@param` docblock works as a fallback, but core uses the attribute, and the attribute wins when both are present. See [Best Practices](../../../products/tools/mcp-server/best-practices.md#write-tool-descriptions-for-agent-routing).
 - Obtain the request context via `McpContextProvider::getContext()` injected through the constructor. Do not add a `Context` parameter to `__invoke()`. The MCP SDK does not inject it there.
-- `requirePrivilege()` returns an error string on failure; check its return value with `if ($error = $this->requirePrivilege(...)) { return $error; }`. `#[McpToolRequires]` is declarative only; without this call there is no runtime enforcement.
+- `requirePrivilegeResult()` returns an error result on failure; check its return value with `if ($error = $this->requirePrivilegeResult(...)) { return $error; }`. `#[McpToolRequires]` is declarative only; without this call there is no runtime enforcement.
 - Never use `Context::createDefaultContext()` inside a tool. It bypasses the integration's ACL. Use `McpContextProvider::getContext()` instead.
-- Return a `string` from `__invoke()`. The MCP SDK automatically wraps the return value into the protocol response.
-- Extend `McpToolResponse` to use `$this->success()` and `$this->error()` helpers.
+- Declare `__invoke(): McpToolResult` and return the result of `$this->successResult()` or `$this->errorResult()`. `successResult()` takes the data, the metadata, and an optional summary for the model. Shopware renders the result in the format of the client's protocol revision and stores results larger than about 100 KB, see [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format). A tool that only has text for the model returns `McpToolResult::text('…')`.
+- Pass a stable error code as the second argument of `$this->errorResult()`, such as `McpToolError::NOT_FOUND` or `McpToolError::INVALID_ARGUMENTS` from `Shopware\Core\Framework\Mcp\Result\McpToolError`. The default is `McpToolError::TOOL_ERROR`. The third argument takes error details, such as the rejected fields.
+- Declare the tool annotations of the MCP specification with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. MCP clients use them to decide when to ask the user before a call. Core tools send them since 6.7.17.0, see [Tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations).
+- A tool can declare the JSON Schema of its result with the `outputSchema` argument of `#[McpTool]`. Since 6.7.17.0, the MCP SDK validates `structuredContent` against it. A result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, since `[]` is sent as an array:
 
-## Step 2: Declare dependencies and privileges
+    ```php
+    #[McpTool(
+        name: 'swag-my-plugin-order-count',
+        description: 'Count the orders of a customer.',
+        outputSchema: [
+            'type' => 'object',
+            'properties' => ['count' => ['type' => 'integer']],
+            'required' => ['count'],
+        ],
+    )]
+    ```
+
+- Since 6.7.16.0, a `%` in a description or schema is kept as written. Before, text between two `%` without whitespace, such as "5%-10%", was read as a container parameter and broke the MCP endpoint. If you wrote `%%` as a workaround, remove it, otherwise the description now shows `%%`.
+
+### Returning a string is deprecated
+
+:::warning
+Before 6.7.17.0, tools returned the `{"success": …}` JSON string that `$this->success()`, `$this->error()`, and the other string helpers build. Since 6.7.17.0, returning a string from a PHP tool is deprecated, whether it is built with the helpers, by hand, or is plain text. It keeps working in 6.7, including for tools that declare `__invoke(): string`, but it can't carry a summary or error details.
+
+The string helpers are marked `@deprecated tag:v6.8.0`. They trigger a deprecation and throw once the `v6.8.0.0` feature flag is active. To find the calls that are left, run your tests with `V6_8_0_0=1` in your `.env.local` or test environment, see [Testing upcoming changes with feature flags](../../upgrades-migrations/testing-upcoming-changes.md). Replace each with its counterpart:
+
+| Deprecated                 | Replacement                      |
+| -------------------------- | -------------------------------- |
+| `success()`                | `successResult()`                |
+| `error()`                  | `errorResult()`                  |
+| `requirePrivilege()`       | `requirePrivilegeResult()`       |
+| `missingPrivilegesError()` | `missingPrivilegesResult()`      |
+| `invalidCriteriaError()`   | `invalidCriteriaResult()`        |
+| `decodeJsonOrError()`      | `decodeJsonOrErrorResult()`      |
+| `executeWithDryRun()`      | `executeWithDryRunResult()`      |
+| Plain text                 | `McpToolResult::text('…')`       |
+
+The PHPStan rule `shopware.mcpToolLegacyStringResult` reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing. It is in `core-rules.neon`, not in the `rules.neon` that [Required privileges](#required-privileges) uses, so add it to the `rules` of your `phpstan.neon` to check your tools:
+
+```neon
+rules:
+    - Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolLegacyStringResultRule
+```
+
+:::
+
+## Step 2: Assign a tool group
+
+For in-process extensions, including plugins and Symfony bundles, assign every tool to a focused group with `#[McpToolGroup]`:
+
+```php
+#[McpToolGroup('swag-my-plugin')]
+```
+
+Groups organize tools in the Administration allowlist and `debug:mcp`. Each group also becomes a toolset that an MCP client can enable for its current session. Use a stable, hyphenated name that keeps related tools together without loading unrelated schemas. A tool belongs to exactly one group, so the attribute cannot be repeated. The toolset title is generated from the group name — `swag-my-plugin` becomes "Swag my plugin tools".
+
+Since 6.7.17.0, `#[McpToolGroup]` takes an optional `description` of the whole toolset. `shopware-toolsets-list` and `shopware-toolset-enable` return it, so a model can tell which toolset fits a task. Set it on one tool of the group:
+
+```php
+#[McpToolGroup('swag-report', description: 'Revenue, bestseller and customer reports for a date range. Enable it for questions about sales figures.')]
+```
+
+Without a description, the toolset gets the generated `Tools explicitly assigned to the "<group>" MCP tool group.` Your tools can join a core toolset such as `entity`, but cannot change its description.
+
+The attribute is optional. Without it, Shopware uses the longest hyphen-separated name prefix that the tool shares with another tool that also has no explicit group. For example, `swag-my-plugin-orders` and `swag-my-plugin-products` form the group `swag-my-plugin`. A tool without a longer shared prefix falls back to its first name segment, such as `swag`. Prefixes are compared segment by segment and case-insensitively, so `swagfoo-orders` and `swag-orders` share nothing.
+
+Because the inferred group depends on which other tools are registered without a group, declare the group explicitly when you need a stable toolset name or want a different grouping. An explicit group also takes precedence over the group Shopware derives for app tools.
+
+The `discovery` group is reserved for the core discovery tools `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`. Do not use it for your own tools.
+
+Starting with Shopware 6.7.16.0, a tool that declares `#[McpToolGroup('discovery')]` is moved to the `other` toolset when the container is built. It stays callable and can be enabled, but it is no longer advertised at the start of a session. `bin/console debug:mcp` lists such tools in a warning, and the PHPStan rule `shopware.mcpReservedToolGroup` reports them. To make your tools visible on the first `tools/list`, give them a group of their own and let clients select it with `?toolsets=<group>`, see [Select toolsets when connecting](../../../products/tools/mcp-server/getting-started.md#select-toolsets-when-connecting).
+
+Before 6.7.16.0, a tool in the `discovery` group was always advertised and could be neither enabled nor disabled.
+
+## Step 3: Declare dependencies and privileges
 
 ### Tool dependencies
 
@@ -130,9 +223,26 @@ Declare the [ACL privileges](../../../products/tools/mcp-server/configuration.md
 #[McpToolRequires(entityParam: 'entity', operations: ['read', 'update'])]
 ```
 
-The attribute is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output. You still must call `$this->requirePrivilege($context, 'order:read')` inside `__invoke()` for actual runtime enforcement.
+The attribute is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output. You still must call `$this->requirePrivilegeResult($context, 'order:read')` inside `__invoke()` for actual runtime enforcement.
 
-## Step 3: Register the service
+Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege]` from `Shopware\Core\Framework\Mcp\Attribute` instead, with the reason:
+
+```php
+#[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never shop data.')]
+```
+
+The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither attribute, or both. `shopware.mcpStoreApiToolAdminAcl` reports `#[McpToolRequires]` or a `requirePrivilegeResult()` call in a [Store API tool](../../../products/tools/mcp-server/store-api.md), because Admin ACL privileges don't exist in a sales channel context. Both rules are in the `rules.neon` that ships with `shopware/core`. They read your services from the compiled container through [`phpstan/phpstan-symfony`](https://github.com/phpstan/phpstan-symfony), so they only report when `parameters.symfony.containerXmlPath` points to the container XML of a shop with your plugin installed. Adjust the paths in this `phpstan.neon` to your setup:
+
+```neon
+includes:
+    - vendor/shopware/core/DevOps/StaticAnalyze/PHPStan/rules.neon
+
+parameters:
+    symfony:
+        containerXmlPath: var/cache/dev_h<hash>/Shopware_Core_KernelDevDebugContainer.xml
+```
+
+## Step 4: Register the service
 
 In `src/Resources/config/services.php`, tag the service with `shopware.mcp.tool`:
 
@@ -157,17 +267,17 @@ return static function (ContainerConfigurator $configurator): void {
 };
 ```
 
-Plugin tools use `shopware.mcp.tool` (not `mcp.tool`). The MCP compiler remaps this tag to `mcp.tool` at compile time and registers the tool with the MCP server builder. You do not need a `shopware.feature` flag tag; the MCP feature flag gates the server endpoint itself, and once it is enabled, all registered tools are available.
+Plugin tools use `shopware.mcp.tool` (not `mcp.tool`). The MCP compiler remaps this tag to `mcp.tool` at compile time and assigns the tool to the Admin API server (`/api/_mcp`). You do not need a `shopware.feature` flag tag, and you do not need to list your plugin's namespace or directory in any MCP configuration.
 
 ### Available tags
 
 | Shopware tag            | Purpose             |
-|-------------------------|---------------------|
+| ----------------------- | ------------------- |
 | `shopware.mcp.tool`     | Register a tool     |
 | `shopware.mcp.prompt`   | Register a prompt   |
 | `shopware.mcp.resource` | Register a resource |
 
-## Step 4: Install and verify
+## Step 5: Install and verify
 
 ```bash
 bin/console plugin:refresh
@@ -181,11 +291,17 @@ Verify the tool is registered:
 bin/console debug:mcp
 ```
 
-If the tool appears here, it is available in the live HTTP endpoint. If it does not appear, check:
+If the tool appears here, it is registered in the live HTTP endpoint and can be discovered through its toolset. If it does not appear, check:
 
 - Plugin is installed and active
 - Service is tagged with `shopware.mcp.tool`
 - `#[McpTool]` is on the class, not on `__invoke()`
+
+Since Shopware 6.7.16.0, `debug:mcp` also warns about tools that were moved from the reserved `discovery` group to `other`. Give such a tool a group of its own.
+
+Since Shopware 6.7.15.0, `debug:mcp` lists tools only. Use `bin/console debug:mcp --native` to verify prompts and resources.
+
+Starting with Shopware 6.7.16.0, integrations and non-admin users can only call your tool after it is selected in their MCP allowlist. Tell operators which tools to select, or group them so that one toolset covers the use case.
 
 ## Adding prompts
 
@@ -227,13 +343,40 @@ class MyPluginConfigResource
 }
 ```
 
+Since 6.7.17.0, answers on the stateless 2026-07-28 protocol revision can carry cache hints. Without a hint, the resource is not cached. A resource sets its own hint by returning a `Mcp\Schema\Result\ReadResourceResult` with `ttlMs` and `cacheScope`. Only set them on that revision. To tell the revision, add a `Mcp\Server\RequestContext` parameter to `__invoke()`. The MCP SDK injects it, and `getProtocolVersion()->isModern()` is `true` on 2026-07-28:
+
+```php
+use Mcp\Capability\Attribute\McpResource;
+use Mcp\Schema\Content\TextResourceContents;
+use Mcp\Schema\Enum\CacheScope;
+use Mcp\Schema\Result\ReadResourceResult;
+use Mcp\Server\RequestContext;
+
+#[McpResource(uri: 'swag-my-plugin://config', name: 'swag-my-plugin-config', description: 'Current configuration values.')]
+class MyPluginConfigResource
+{
+    public function __invoke(?RequestContext $requestContext = null): ReadResourceResult
+    {
+        $hinted = $requestContext?->getProtocolVersion()->isModern() ?? false;
+
+        return new ReadResourceResult(
+            [new TextResourceContents('swag-my-plugin://config', 'application/json', json_encode(['key' => 'value']))],
+            $hinted ? 60_000 : null,
+            $hinted ? CacheScope::Private : null,
+        );
+    }
+}
+```
+
+Use `CacheScope::Private` for data that depends on the caller, because a shared cache must not hand one caller's answer to another. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
+
 ## Extending via Symfony bundle
 
 Symfony bundles (not Shopware plugins) follow the same `shopware.mcp.tool` tag mechanism. The key differences:
 
 - The bundle class extends `Symfony\Component\HttpKernel\Bundle\Bundle`, not `Shopware\Core\Framework\Plugin`
 - No Shopware install/activate lifecycle; the bundle is always active when registered in `config/bundles.php`
-- Load services unconditionally in the bundle's `build()` method — no feature flag gate is required, because the MCP feature flag gates the HTTP endpoint, not the service registration:
+- Load services unconditionally in the bundle's `build()` method:
 
 ```php
 public function build(ContainerBuilder $container): void
@@ -242,8 +385,6 @@ public function build(ContainerBuilder $container): void
     $loader->load('services.php');
 }
 ```
-
-If you only want to register the bundle itself when the MCP feature is active, gate the entry in `config/bundles.php` instead — see [Optional bundles](./bundle.md#optional-bundles).
 
 ## Common pitfalls
 
@@ -268,33 +409,33 @@ Names must only contain `a-zA-Z0-9_-`. Dots are not allowed:
 class MyTool extends McpToolResponse
 {
  #[McpTool(name: 'swag-my-plugin-orders', description: '...')]
-    public function __invoke(): string { ... }
+    public function __invoke(): McpToolResult { ... }
 }
 
 // Correct
 #[McpTool(name: 'swag-my-plugin-orders', description: '...')]
 class MyTool extends McpToolResponse
 {
-    public function __invoke(): string { ... }
+    public function __invoke(): McpToolResult { ... }
 }
 ```
 
 ### Unhandled exceptions
 
-Unhandled exceptions in `__invoke()` produce a generic MCP error (`-32603`). Catch known exceptions and return `$this->error($message)` instead:
+Unhandled exceptions in `__invoke()` produce a generic MCP error (`-32603`). Catch known exceptions and return `$this->errorResult($message)` instead:
 
 ```php
-public function __invoke(string $entity): string
+public function __invoke(string $entity): McpToolResult
 {
     try {
-        return $this->success(['result' => $data]);
+        return $this->successResult(['result' => $data]);
     } catch (\Throwable $e) {
-        return $this->error($e->getMessage());
+        return $this->errorResult($e->getMessage());
     }
 }
 ```
 
-For write tools, use `$this->executeWithDryRun()`, which catches exceptions automatically and returns structured error responses.
+For write tools, use `$this->executeWithDryRunResult()`, which catches exceptions automatically and returns an error result.
 
 ## Further reading
 

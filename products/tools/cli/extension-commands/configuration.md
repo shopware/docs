@@ -2,14 +2,15 @@
 nav:
   title: Configuration
   position: 5
-
+meta:
+  description: Shopware CLI extension configuration covers .config/shopware-extension.yml, compatibility dates, environment variables, and JSON schema access.
 ---
 
 # Configuration
 
-Many configurations can be changed using a `.shopware-extension.yml` file in the root of your extension.
+Many configurations can be changed using a `.config/shopware-extension.yml` file in the root of your extension. See the [Shopware CLI configuration file lookup priority](../configuration.md) for the preferred path and legacy fallbacks.
 
-Here is an example of a `.shopware-extension.yml` file:
+Here is an example of a `.config/shopware-extension.yml` file:
 
 ```yaml
 compatibility_date: '2026-02-11'
@@ -38,6 +39,7 @@ store:
   # ...
 
 validation:
+  store_compliance: true
   ignore:
     - 'xx'
 ```
@@ -50,7 +52,7 @@ To programmatically access the configuration schema, use `shopware-cli extension
 
 ## Compatibility date
 
-You can define a `compatibility_date` in `.shopware-extension.yml`:
+You can define a `compatibility_date` in `.config/shopware-extension.yml`:
 
 ```yaml
 compatibility_date: '2026-02-11'
@@ -67,11 +69,12 @@ The `compatibility_date` lets Shopware CLI introduce behavior changes without br
 Additionally, you can set environment variables to change the behavior of the CLI. The following environment variables are available:
 
 | Environment Variable            | Description                                                                           |
-|---------------------------------|---------------------------------------------------------------------------------------|
+| ------------------------------- | ------------------------------------------------------------------------------------- |
 | CI                              | Detect CI environment                                                                 |
 | SHOPWARE_CLI_PREVIOUS_TAG       | Override previous Git tag detection with a previous tag used for Changelog generation |
 | CI_PROJECT_URL                  | GitLab CI project URL used for Changelog generation                                   |
 | SHOPWARE_CLI_NO_SYMFONY_CLI     | Disable Symfony CLI usage                                                             |
+| SHOPWARE_CLI_STORE_COMPLIANCE   | Set to `1` to enable Store compliance checks during extension validation              |
 | APP_ENV                         | Application environment                                                               |
 | SHOPWARE_PROJECT_ROOT           | Use this Shopware project to build the extension instead of setting up a new project  |
 | SHOPWARE_CLI_DISABLE_WASM_CACHE | Disable the WASM cache for PHP linting                                                |

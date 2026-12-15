@@ -19,7 +19,7 @@ Shopware uses [Flysystem](https://flysystem.thephpleague.com/docs/) to talk to a
 ### Which storage should I use?
 
 | Scenario                                               | Recommended storage                                              |
-|--------------------------------------------------------|------------------------------------------------------------------|
+| ------------------------------------------------------ | ---------------------------------------------------------------- |
 | Local development / single server, small media library | `local` (the default — no setup needed)                          |
 | Single server, want backups & redundancy               | S3 or an S3-compatible bucket                                    |
 | Multiple app servers (cluster)                         | **Required:** S3 or S3-compatible shared bucket                  |
@@ -30,7 +30,7 @@ Shopware uses [Flysystem](https://flysystem.thephpleague.com/docs/) to talk to a
 The filesystem is split into separate **adapters**, one per purpose. Each adapter can point at a different storage backend, but in practice you usually configure them all the same way. The following table lists the adapters and their default visibility and paths.
 
 | Filesystem | Visibility | What it holds                                           | Default local path |
-|------------|------------|---------------------------------------------------------|--------------------|
+| ---------- | ---------- | ------------------------------------------------------- | ------------------ |
 | `public`   | public     | Product images, media files, generally accessible files | `public/`          |
 | `private`  | private    | Invoices, delivery notes, downloadable product files    | `files/`           |
 | `theme`    | public     | Compiled theme files (CSS, JS)                          | inherits `public`  |
@@ -56,7 +56,7 @@ The filesystem configuration lives in the bundle configuration:
 To use a non-default storage, add a `filesystem:` map under the `shopware:` key. Each adapter accepts the following keys:
 
 | Key          | Description                                                                                                                                         |
-|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `type`       | The adapter to use: `local`, `amazon-s3`, or `google-storage`. **Required**                                                                         |
 | `url`        | Public base URL under which the files are reachable. If omitted, Shopware derives it from `APP_URL`. Use this to point public files at a CDN domain |
 | `visibility` | `public` (default) or `private`. Only `private` is meaningful for the `private` filesystem                                                          |
@@ -76,7 +76,6 @@ shopware:
       config:
         # adapter-specific options
 ```
-<!-- {"WATCHER_URL":"https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Framework/Resources/config/packages/shopware.yaml","WATCHER_HASH":"183f85ba8f15e8e7d0006b70be20940f","WATCHER_CONTAINS":"filesystem"} -->
 
 ### Avoiding repetition with YAML anchors
 
@@ -145,7 +144,7 @@ shopware:
 ```
 
 | `config` key               | Description                                                                                           |
-|----------------------------|-------------------------------------------------------------------------------------------------------|
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `root`                     | Directory the files are stored in. **Required.**                                                      |
 | `file` / `dir`             | Optional permission overrides, e.g. `file: { public: 0644 }`. Defaults derive from the process umask. |
 | `enforce_file_permissions` | Apply the permissions above on write. Defaults to `true`.                                             |
@@ -179,7 +178,7 @@ shopware:
 ```
 
 | `config` key                             | Description                                                                                                    |
-|------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `bucket`                                 | Bucket name (**Required**)                                                                                     |
 | `region`                                 | Bucket region, e.g. `eu-central-1` (**Required**)                                                              |
 | `endpoint`                               | Custom endpoint URL. Optional for AWS; required for most S3-compatible providers                               |
@@ -190,6 +189,12 @@ shopware:
 
 ::: warning
 Omit the `credentials` block on AWS infrastructure (EC2, ECS, EKS) and grant access through an **IAM role** instead. This keeps long-lived secrets out of your configuration.
+:::
+
+::: warning Browser access to private S3 downloads
+Shopware redirects browsers to temporary, signed URLs (presigned URLs) when downloading Import/Export files, private Administration media, and purchased digital products from S3 storage. The storage endpoint must therefore be reachable by both Shopware and the client browser. An internal endpoint such as `http://minio:9000`, which only resolves inside the application network, causes these downloads to fail.
+
+Configure `shopware.filesystem.private.config.endpoint` with a browser-accessible endpoint, using HTTPS when the storefront or Administration uses HTTPS. The bucket can remain private: the signed URL authorizes the download. Changing the filesystem `url` does not change the endpoint used to sign these URLs.
 :::
 
 ### Google Cloud Storage
@@ -213,7 +218,7 @@ shopware:
 ```
 
 | `config` key  | Description                                                                |
-|---------------|----------------------------------------------------------------------------|
+| ------------- | -------------------------------------------------------------------------- |
 | `bucket`      | Bucket name (**Required**)                                                 |
 | `projectId`   | Google Cloud project ID (**Required**)                                     |
 | `keyFilePath` | Path to a service account key JSON file.                                   |
@@ -243,7 +248,7 @@ Run the migration during low-traffic hours or in maintenance mode. Files uploade
 With the default `local` adapter the files live in the project directory:
 
 | Filesystem | Default location                                                                       |
-|------------|----------------------------------------------------------------------------------------|
+| ---------- | -------------------------------------------------------------------------------------- |
 | `public`   | `public/media`, `public/thumbnail`, `public/theme`, `public/bundles`, `public/sitemap` |
 | `private`  | `files/`                                                                               |
 
@@ -359,7 +364,7 @@ Note the **prod** in the config path above — CDNs are typically used in produc
 Shopware can lay out media paths using different strategies. The strategy affects how predictable a file's URL is and how well it caches. It is set via the `SHOPWARE_CDN_STRATEGY_DEFAULT` environment variable (mapped to `cdn.strategy`).
 
 | Strategy            | Behavior                                                                               |
-|---------------------|----------------------------------------------------------------------------------------|
+| ------------------- | -------------------------------------------------------------------------------------- |
 | `id` (default)      | Path is derived from a hash of the media ID. URLs are not guessable from the filename. |
 | `filename`          | Path is derived from a hash of the filename.                                           |
 | `physical_filename` | Path includes a timestamp and the physical filename.                                   |
@@ -372,6 +377,23 @@ SHOPWARE_CDN_STRATEGY_DEFAULT=id
 
 ::: warning
 Changing the strategy on a shop with existing media changes the generated paths for those files, which will break existing URLs unless the files are moved to match. Choose a strategy before going live, or plan a migration of the affected paths.
+:::
+
+### Media path cache busting
+
+By default, Shopware appends the upload timestamp to the physical media path and includes the media update timestamp as a `ts` query parameter in its public URL. You can disable the path timestamp and use query-string cache busting only:
+
+```yaml
+# <project root>/config/packages/prod/shopware.yml
+shopware:
+  cdn:
+    path_cache_buster: false
+```
+
+With this setting, media uploaded or replaced after the configuration change keeps the same physical path. Its `ts` query parameter changes when the media changes, so newly rendered pages request the new version while older URLs continue to resolve.
+
+::: warning
+Your CDN must include query strings in its cache key. The configuration does not migrate existing media paths. Do not run `media:update-path --force` after changing it, because the command updates database paths without moving the existing files.
 :::
 
 ## Restricting uploadable file types
@@ -396,6 +418,8 @@ Shopware ships with a sensible default list (common image, video, audio, and doc
 
 ## Private file download strategy
 
+These settings do not disable presigned S3 download URLs or force S3 downloads through PHP. When Shopware generates a temporary URL, it redirects the browser before applying the local download strategy. See [Amazon S3](#amazon-s3-and-s3-compatible-providers) for the endpoint requirements.
+
 For private files served from **local** storage (e.g. downloadable products and invoices), you can choose how the file is delivered to the client:
 
 ```yaml
@@ -405,11 +429,11 @@ shopware:
     private_local_path_prefix: ""          # used by the x-accel strategy
 ```
 
-| Strategy        | Description                                                                                                                                                                                                                                       |
-|-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `php` (default) | Streamed through PHP as `application/octet-stream`. Works everywhere, but PHP handles the whole transfer.                                                                                                                                         |
-| `x-sendfile`    | Apache offloads the file transfer. Requires the [`mod_xsendfile`](https://github.com/nmaier/mod_xsendfile) module.                                                                                                                                |
-| `x-accel`       | Nginx offloads the transfer via internal redirect. Configure the matching `internal` location and set `private_local_path_prefix` accordingly. See the [Nginx X-Accel docs](https://www.nginx.com/resources/wiki/start/topics/examples/x-accel/). |
+| Strategy        | Description                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `php` (default) | Streamed through PHP as `application/octet-stream`. Works everywhere, but PHP handles the whole transfer.                                                                                                                                                                 |
+| `x-sendfile`    | Apache offloads the file transfer. Requires the [`mod_xsendfile`](https://github.com/nmaier/mod_xsendfile) module.                                                                                                                                                        |
+| `x-accel`       | Nginx offloads the transfer via internal redirect. Configure the matching `internal` location and set `private_local_path_prefix` accordingly. See the [Nginx X-Accel docs](https://github.com/nginxinc/nginx-wiki/blob/master/source/start/topics/examples/x-accel.rst). |
 
 Offloading with `x-sendfile`/`x-accel` frees PHP-FPM workers during large downloads and is recommended for high-traffic shops that serve large private files.
 
@@ -424,6 +448,22 @@ shopware:
   filesystem:
     batch_write_size: 250
 ```
+
+### Disable last-modified version strategy for theme assets
+
+By default, Shopware appends a `?{timestamp}` cache-busting suffix to every theme asset URL by reading the file's last modified time from the filesystem. On remote filesystems such as S3 or GCS (Google Cloud Storage), this can trigger a filesystem metadata call per asset path on cache miss (for example, after a cache flush).
+
+When the default `SeedingThemePathBuilder` is active — which is the case unless you have explicitly changed `storefront.theme.theme_path_builder_id` — this timestamp suffix is redundant. The path builder already rotates the asset path on every theme compilation, which is the actual cache-invalidation event. You can disable the last-modified lookups entirely:
+
+```yaml
+# config/packages/shopware.yaml
+shopware:
+  filesystem:
+    theme:
+      use_last_modified_version_strategy: false
+```
+
+The option defaults to `true`, so existing installations are unaffected. Set it to `false` on shops with a remote theme filesystem to eliminate the extra metadata calls.
 
 ### Add your own adapter
 

@@ -18,7 +18,7 @@ Shopware ships the `agentic` file family with these default files:
   the shop.
 * [`/.well-known/ai-catalog.json`](https://agenticresourcediscovery.org/spec/):
   An Agentic Resource Discovery catalog for machine-readable resources, such as
-  the Store API MCP server for headless/API sales channels when MCP is enabled.
+  the Store API MCP server for headless/API sales channels.
 
 The files are generated from Twig templates and can be enabled per sales
 channel in the Administration. Merchants can also add custom notes or override
@@ -33,6 +33,34 @@ fallback. See
 for details.
 :::
 
+## Enable files with the console
+
+Besides the Administration, you can enable the files with the `sales-channel:file:enable` command:
+
+```bash
+bin/console sales-channel:file:enable [ids...] [--all|-a]
+```
+
+The command enables `/llms.txt` and `/AGENTS.md` for the given Storefront and headless sales channels, or for all of them with `--all`.
+It does not enable `/.well-known/ai-catalog.json`.
+It only creates missing files, so a file switched off in the Administration stays off, and a second run changes nothing.
+Sales channel IDs are case-insensitive.
+Invalid IDs and IDs that match no Storefront or headless sales channel are reported and skipped.
+
+The command always exits with `0`, so you can run it in a [Deployment Helper hook](../../../../hosting/installation-updates/deployments/deployment-helper/configuration.md#hooks-timing-and-use-cases):
+
+```yaml [.config/shopware-project.yml]
+deployment:
+  hooks:
+    post-install: |
+      bin/console sales-channel:file:enable --all
+```
+
+::: info
+The command is available since Shopware 6.7.17.0.
+On older versions, `bin/console` fails with "Command not defined", and the files can only be enabled in the Administration.
+:::
+
 ## Public paths
 
 Templates are registered below `Resources/views/files/<file-family>/`.
@@ -40,7 +68,7 @@ Shopware derives the public path by removing the `files/<file-family>/` prefix a
 The following table shows example mappings from template paths to public paths.
 
 | Template path                                    | Public path                    |
-|--------------------------------------------------|--------------------------------|
+| ------------------------------------------------ | ------------------------------ |
 | `files/agentic/llms.txt.twig`                    | `/llms.txt`                    |
 | `files/agentic/agents.md.twig`                   | `/agents.md`                   |
 | `files/agentic/.well-known/ai-catalog.json.twig` | `/.well-known/ai-catalog.json` |
@@ -158,12 +186,12 @@ requiring merchants to replace the whole template.
 
 The following table lists the variables that agentic file templates receive.
 
-| Variable                  | Description                                                                                                                          |
-|---------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `context`                 | The current sales-channel context                                                                                                    |
-| `salesChannel`            | The sales channel, including languages and currencies needed by the default templates                                                |
-| `salesChannelFile`        | Read-only metadata for the rendered file, such as file family, file name, template path, content type, and resolved template sources |
-| `salesChannelFileContext` | Optional array context for file-specific data. For `/.well-known/ai-catalog.json`, core adds `baseUrl` and `publisher` when a sales-channel domain is available. When `MCP_SERVER` is active for headless/API sales channels, core also adds `storeApiMcpServerUrl`. |
+| Variable                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `context`                 | The current sales-channel context                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `salesChannel`            | The sales channel, including languages and currencies needed by the default templates                                                                                                                                                                                                                                                                                                                                                                           |
+| `salesChannelFile`        | Read-only metadata for the rendered file, such as file family, file name, template path, content type, and resolved template sources                                                                                                                                                                                                                                                                                                                            |
+| `salesChannelFileContext` | Optional array context for file-specific data. For `/.well-known/ai-catalog.json`, core adds `baseUrl` and `publisher` when a sales-channel domain is available. For sales channels of type API (headless), core also adds `storeApiMcpServerUrl`, pointing at the [Store API MCP server](../../../../../products/tools/mcp-server/store-api.md). The default template only renders the catalog entry when both `storeApiMcpServerUrl` and `publisher` are set. |
 
 Use normal Twig functions such as `path()` and `seoUrl()` to build links.
 

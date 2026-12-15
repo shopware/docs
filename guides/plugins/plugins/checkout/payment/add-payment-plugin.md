@@ -39,7 +39,7 @@ Please make sure to add the `shopware.payment.method` tag to your service defini
 
 We'll use a class called `MyCustomPaymentHandler` here.
 
-```php [<plugin root>/src/Resources/config/services.php]
+```php [{plugin root}/src/Resources/config/services.php]
 <?php declare(strict_types=1);
 
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -720,8 +720,7 @@ class SwagBasicExample extends Plugin
             // if true, payment method will also be available after the order
             // is created, e.g. if payment fails and the user wants to try again
             'afterOrderEnabled' => true,
-            // the technicalName helps you to identify the payment method uniquely
-            // it is best practice to use a plugin specific prefix to avoid conflicts
+            // Required from Shopware 6.7. Use a plugin-specific prefix to avoid conflicts.
             'technicalName' => 'swag_example-example_payment',
         ];
 
@@ -761,6 +760,15 @@ class SwagBasicExample extends Plugin
 
 :::
 
+::: warning
+The `technicalName` is required for plugin-provided payment methods starting with
+Shopware 6.7. See the [Shopware 6.7 release notes](https://developer.shopware.com/release-notes/6.7/6.7.0.0.html#new-technicalname-property-for-payment-and-shipping-methods)
+for the platform change. It must be unique and should use a plugin-specific prefix.
+Older versions may allow the field to be omitted, so check existing payment plugins
+when migrating them to 6.7 or later. An omitted technical name can prevent the plugin
+from being installed or activated, depending on where it is validated.
+:::
+
 In the `install` method, you start by creating a new payment method, if it doesn't exist yet.
 If you need to know what's happening in there, you might want to have a look at our guide regarding [Writing data](../../framework/data-handling/writing-data).
 
@@ -791,7 +799,7 @@ Instead of implementing multiple interfaces of `Shopware\Core\Checkout\Payment\C
 extend the `Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AbstractPaymentHandler` class and implement the necessary methods.
 
 | Old interface                         | Method used in payment handler                                                                            | Checks for `supports` method    |
-|---------------------------------------|-----------------------------------------------------------------------------------------------------------|---------------------------------|
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `SynchronousPaymentHandlerInterface`  | `pay`: always called during checkout                                                                      | -                               |
 | `AsynchronousPaymentHandlerInterface` | `finalize`: only called, if `pay` returns a `RedirectResponse`                                            | -                               |
 | `PreparedPaymentHandlerInterface`     | `validate`: be aware that this method is always called and can be used to validate a cart during checkout | -                               |

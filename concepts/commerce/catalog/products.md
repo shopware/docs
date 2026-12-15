@@ -16,13 +16,13 @@ Let's delve into a more detailed understanding of products using the example of 
 * **Product details**: General information about a Product.
 
 | Title              | Product Id | Manufacturer | Prices | .... |
-|--------------------|------------|--------------|--------|------|
+| ------------------ | ---------- | ------------ | ------ | ---- |
 | Levis Ocean Hoodie | SW1001     | CA           | 40     | ...  |
 
 * **Product properties**: Product properties encapsulate property groups and options. They are displayed in a table on product details page, in listings, or even be used for filtering. A product can have arbitrarily many property group options.
 
 | Property Group | Property Group Options          |
-|----------------|---------------------------------|
+| -------------- | ------------------------------- |
 | Size           | *S*, *M*, *L*, *XL*, etc        |
 | Color          | *Red*, *Blue*, *Green*, *Black* |
 | Material       | *Leather*, *Cotton*, *Jeans*    |
@@ -32,7 +32,7 @@ Let's delve into a more detailed understanding of products using the example of 
 * **Packaging dimensions**: Physical dimensions and weight of the product packaging. These values are stored in standardized units: weight in kilograms (kg) and dimensions (width, length, height) in millimeters (mm). This information is crucial for shipping calculations, storage planning, and logistics operations. However, these units can be configured to be displayed differently on storefront and APIs depending on the sales channel context.
 
 | Dimension | Stored Value | Display Value (configurable) |
-|-----------|--------------|------------------------------|
+| --------- | ------------ | ---------------------------- |
 | Weight    | 1.5          | 3.3 lbs/1500g/1.5kg          |
 | Width     | 300          | 11.8 in/300mm/0.3m           |
 | Length    | 400          | 15.7 in/400mm/0.4m           |
@@ -111,12 +111,61 @@ Opposed to that, **options** are considered variant defining, as they are the fa
 It is important to understand the difference between those two because both provide a relation between the *product* and the *property group option* entity. However, only one constitutes to *product variants*.
 
 | Variant   | Product            | Category          | Product Group | Product Group Option |
-|-----------|--------------------|-------------------|---------------|----------------------|
+| --------- | ------------------ | ----------------- | ------------- | -------------------- |
 | Variant 1 | Levis Ocean Hoodie | Hoodie & Sweaters | Color         | Red                  |
 | Variant 2 | Levis Ocean Hoodie | Hoodie & Sweaters | Color         | Black                |
 
 ## Configurator
 
 When a variant product is loaded for a [Store API](../../api/store-api)-scoped request, Shopware assembles a configurator object which includes all different property groups and the corresponding variants. This way client applications, such as the [Storefront](../../../guides/plugins/plugins/storefront/) or [Composable Frontends](../../../../frontends/) can display the different variant options of the product.
+
+## Product documents
+
+::: info
+Product documents are available since Shopware 6.7.17.0.
+:::
+
+Products can have documents, such as manuals, data sheets or certificates.
+A document has a position and, per language, a title and a file from the media library.
+
+```mermaid
+erDiagram
+    Product ||--o{ ProductDocument : "1:M"
+    Product {
+        uuid product_id
+    }
+    ProductDocument ||--|{ ProductDocumentTranslation : "1:M"
+    ProductDocument {
+        uuid product_document_id
+        uuid product_id
+        int position
+    }
+    ProductDocumentTranslation }o--|| Media : "M:1"
+    ProductDocumentTranslation {
+        uuid product_document_id
+        uuid language_id
+        string title
+        uuid media_id
+    }
+    Media {
+        uuid media_id
+    }
+```
+
+* **Languages**: A document needs a title and a file in the default language.
+  In other languages, the title and the file fall back separately from the requested language to the default language, like other [translated fields](../../framework/translations/plain-vs-translated-fields.md).
+  A version in another language can have its own title and keep the default-language file, or the other way round.
+* **Variants**: `product.documents` is inherited from the parent product.
+  A variant without documents of its own shows the documents of its parent.
+  Once a variant has documents of its own, they replace the documents of the parent.
+* **Files**: The file of a document has to be a public file stored in the shop, and a file that a document uses can't be deleted.
+  The allowed file types and sizes are part of the [product documents configuration](../../../guides/hosting/configurations/shopware/product-documents.md).
+
+Clients read the documents of a product in these ways:
+
+* The Store API route `/store-api/product/{productId}/documents` returns them with the file of the requested language in `media`.
+* Store API requests that load `documents.translations` on a product get the translations of every language.
+  Each translation carries its `languageId`, which shows the language of its file.
+* The Storefront shows them in a tab of the product description and reviews element.
 
 The following section is a detailed understanding on category.

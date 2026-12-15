@@ -2,7 +2,8 @@
 nav:
   title: Best Practices
   position: 40
-
+meta:
+  description: Shopware MCP server best practices cover outcome-based tools, dry-run defaults, agent routing, compact resources, workflow prompts, and ACL enforcement.
 ---
 
 # Best Practices
@@ -43,19 +44,21 @@ Agents tend to be overconfident; they will call a write tool on the first attemp
 
 If a tool accepts a name that maps to an internal enum, registry, or state machine (event names, action names, state transitions), validate it before writing. The database may silently accept invalid values that produce broken data at runtime.
 
-### Limit tool count
+### Keep allowlists and toolsets focused
 
-Each tool added to the MCP server increases the context window consumed by tool descriptions. More tools mean more tokens spent before the agent even starts reasoning. Shopware core ships 11 built-in `shopware-*` tools, and plugins like `SwagMcpMerchantTools` add more, so keeping a single integration lean matters.
+Shopware uses progressive discovery so a fresh session advertises only three meta-tools. The agent searches the allowed catalogue and enables additional toolsets as needed. This bounds the startup context even when many tools are installed.
 
-The practical approach is **one integration per persona or job**, each with a scoped tool allowlist. Not one integration gets everything. A persona is a specific role with a specific job; it only includes the tools that role actually needs. For example:
+Allowlists still matter. They define the catalogue that discovery can search and remain the call-time security boundary. The practical approach is **one integration per persona or job**, each with a scoped tool allowlist. A persona is a specific role with a specific job; it only includes the tools that role actually needs. For example:
 
 - **Merchant integration:** order state, system config, media upload, theme config. What a store manager needs day-to-day.
 - **Developer integration:** entity search, entity schema, aggregate, system config read. What a developer or CI pipeline needs for inspection and debugging.
 - **App-specific integration:** only the tools relevant to a specific workflow or external system.
 
-Each integration sees only its allowed tools, resources, and prompts, so each AI session starts with a smaller, more focused context. Treat the allowlist, system prompt, and exposed resources together as **product quality**, not just security. A narrow context makes the agent reliable; a broad allowlist dilutes routing and degrades answers. Configure allowlists under **Settings → Integrations → Edit MCP Allowlist** (per integration) and **Settings → Users & Permissions → [user] → MCP Tool Allowlist** (per user).
+Each integration can discover and call only its allowed tools, resources, and prompts. Treat the allowlist, system prompt, tool groups, and exposed resources together as **product quality**, not just security. A focused catalogue improves search relevance and limits what the agent can enable. Configure allowlists under **Settings → Integrations → Edit MCP Allowlist** (per integration) and **Settings → Users & Permissions → [user] → MCP tool allowlist** (per user).
 
-Every registered tool also consumes tokens from the agent's context window throughout the session — not just when it's called. Each tool schema (name, description, parameters) costs roughly **550–1,400 tokens** depending on complexity. Some clients enforce their own hard caps (Cursor limits the total to 40 tools across all connected MCP servers). Scoped integrations with a small allowlist keep sessions fast and predictable.
+Both modals group tools by their tool group, so allowing or denying a complete toolset is a single click. That makes the group a design decision, not just metadata: a group that mixes read-only inspection with destructive writes forces operators to choose between too much and too little.
+
+Every enabled tool consumes tokens from the agent's context window throughout the rest of the session. Each tool schema (name, description, parameters) costs roughly **550–1,400 tokens** depending on complexity. Some clients also enforce hard caps on the number of tools. Keep toolsets cohesive so an agent can enable one relevant group without loading unrelated schemas.
 
 When everything is enabled, the modal also shows inline privilege gaps, meaning the integration's role does not actually cover what its allowlist exposes:
 
@@ -65,22 +68,23 @@ Strategies to reduce tool count within a single integration:
 
 - Use an `action` parameter to multiplex related operations into one tool (e.g., `shopware-theme-config` with `action: "get" | "update"`)
 - Use resources instead of tools for static reference data
+- Assign tools from plugins and Symfony bundles to focused groups with `#[McpToolGroup]`
 
 ### Keep responses compact
 
 Tool responses are injected directly into the agent's context window, so large responses consume a significant portion of the token budget.
 
-When a response exceeds 100 KB, `McpToolResponse` does not inline it. Instead, it stores the payload in a session-scoped cache and returns a `shopware://tool-result/{uuid}` URI in `_meta.resourceUri`. The agent can fetch the full content via `resources/read`. The `_meta` block also includes `responseSize` and `note`, which explain why the result was deferred. For responses above 20 KB (but under the cap), `_meta.responseSize` is included as a size hint so the agent can learn to use tighter parameters next time.
+When a response exceeds about 100 KB of data, Shopware does not inline it. Instead, it stores the payload in the `mcp_tool_result_cache` table and returns a link to a `shopware://tool-result/…` URI: a `resource_link` content block for clients on protocol `2025-06-18` or later, `_meta.resourceUri` for older clients. The agent can fetch the full content via `resources/read`. The result also carries a note that explains why it was deferred, and `responseSize` and `query`, with the tool and arguments of the call, in its metadata. Starting with Shopware 6.7.16.0, the URI is a signed pointer that only works for the caller that produced it and expires after one hour. Since 6.7.17.0, this applies to every tool result in the `{"success": …}` envelope or returned as a `McpToolResult`, not only to results of `McpToolResponse::success()`. See [Large tool results](./tools-reference.md#large-tool-results). For responses above 20 KB (but under the cap), `responseSize` is included in the metadata as a size hint so the agent can learn to use tighter parameters next time.
 
 The goal is still to keep responses small. Deferred resources still cost tokens when the agent fetches them, and some clients may not automatically follow up.
 
-- **Separate entity rows from aggregations.** Aggregations (especially `terms` or `date-histogram` with many buckets) can produce thousands of entries. Mixing them with entity rows in a single response compounds the problem — use `shopware-entity-aggregate` for aggregations and `shopware-entity-search` for records; never both in a single tool call.
+- **Separate entity rows from aggregations.** Aggregations (especially `terms` or `histogram` with many buckets) can produce thousands of entries. Mixing them with entity rows in a single response compounds the problem — use `shopware-entity-aggregate` for aggregations and `shopware-entity-search` for records; never both in a single tool call.
 - **Use `McpEntityIncludes` in plugin tools.** If your tool returns DAL entity data via `JsonEntityEncoder`, use the `McpEntityIncludes` trait. It automatically strips unrequested associations, thumbnails, and translated duplicates, keeping responses compact without manual field filtering.
 - **Paginate large result sets.** Return a bounded `limit` and let the agent increment `page` rather than returning everything at once.
 
 ### Use consistent response shapes
 
-Extend `McpToolResponse` to get consistent `{"success": true, "data": ..., "_meta": ...}` and `{"success": false, "error": "..."}` envelopes. Agents learn one pattern and apply it everywhere.
+Extend `McpToolResponse` and return a `McpToolResult` built with `successResult()` and `errorResult()`. Shopware renders it in the format of the client's protocol revision: `structuredContent`, `isError`, and the plain data as text for clients on 2025-06-18 and later, and the `{"success": …}` envelope for older clients. Agents learn one pattern and apply it everywhere. Add a short summary for the model as the third argument of `successResult()`, such as "3 products updated". Pass a stable code as the second argument of `errorResult()`, such as `McpToolError::NOT_FOUND`, `McpToolError::INVALID_ARGUMENTS`, or `McpToolError::MISSING_PRIVILEGE`. The default is `McpToolError::TOOL_ERROR`. Before 6.7.17.0, tools returned the envelope string of `success()` and `error()`, which is now deprecated.
 
 ### Write tool descriptions for agent routing
 
@@ -97,6 +101,21 @@ The `description` field on `#[McpTool]` is the only signal the agent uses to pic
 **Mention the use cases the user will name.** If a prompt is "upload this image as a product cover", the description should contain the phrase "product cover" — and clarify that no extra parameter is required to satisfy that case. Otherwise, the agent infers it cannot fulfill the request and returns no tool selection.
 
 **Make required parameters truly required.** Leave a parameter without a PHP default only if every prompt that should call this tool will include it. If the parameter is something the user rarely provides (e.g., a sales channel UUID or a tax ID), set it to `''` or `null` and validate it in the method. Required-but-missing parameters cause some agents to refuse the tool call entirely rather than ask the user.
+
+**Describe every parameter with `#[Schema(description: ...)]`.** Put the attribute from `Mcp\Capability\Attribute\Schema` on each `__invoke()` parameter. The MCP SDK renders it into `inputSchema.properties[*].description`, which is where a client reads the argument contract. Without it, a parameter reaches the client as a bare `{"type": "string"}`. This matters most for JSON-encoded string parameters: state whether an object or an array is expected, and give a short example. The SDK also falls back to the `@param` docblock text, but core uses the attribute, and the attribute wins when both are present. Descriptions are compiled into the container, so run `bin/console cache:clear` after changing them.
+
+```php
+use Mcp\Capability\Attribute\Schema;
+
+public function __invoke(
+    #[Schema(description: 'Entity name, e.g. "order".')]
+    string $entity,
+    #[Schema(description: 'A JSON ARRAY of aggregation definitions, as a string. Each element needs "name" and "type", and every type except "filter" also needs "field", e.g. [{"name":"order_count","type":"count","field":"id"}].')]
+    string $aggregations,
+): McpToolResult
+```
+
+**Return the reason for rejecting invalid input.** An exception that escapes `__invoke()` reaches the client as a generic `Error while executing tool`, so the agent has nothing to correct on its retry. Catch the exceptions you expect and return a message that names the rejected part. Tools that extend `McpToolResponse` and parse Admin API criteria with `RequestCriteriaBuilder::fromArray()` can wrap only that call, catch `ShopwareHttpException`, and return `$this->invalidCriteriaResult($e)`. A `SearchRequestException` is rendered as `Invalid criteria: ` followed by every rejected element's JSON pointer and message. Other exceptions, such as an unknown association, keep their own message. The error carries the code `invalid_arguments`. Keep the actual search outside the `try`, so that real DAL failures are still logged. Let unexpected exceptions propagate so that they are logged.
 
 **Test descriptions with an LLM, not just a code reviewer.** A description that reads well to a developer can route badly. Run a small fixture set through the agent you target (Claude, GPT-4o) and compare expected versus selected tool. The cost of a routing failure is that the user does not get the tool they wanted; the cost of running the evaluation is a few hundred tokens.
 
@@ -222,7 +241,13 @@ Annotate your tool class with `#[McpToolRequires]` so operators can configure AC
 #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
 ```
 
-This is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output, but does not add a new enforcement layer. You still must call `$this->requirePrivilege($context, '...')` inside `__invoke()` for actual runtime enforcement.
+This is **declarative only**: it populates the Admin UI coverage warnings and `bin/console debug:mcp` output, but does not add a new enforcement layer. You still must call `$this->requirePrivilegeResult($context, '...')` inside `__invoke()` for actual runtime enforcement.
+
+Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead. The PHPStan rule `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither, see [Required privileges](../../../guides/plugins/plugins/mcp-server.md#required-privileges).
+
+### Declare tool annotations
+
+Since 6.7.17.0, core tools send the tool annotations of the MCP specification. Declare them for your tools with the `annotations` argument of `#[McpTool]`: `readOnlyHint: true` for a tool that only reads, `destructiveHint: true` for one that changes or removes data. Clients that honor them may run read tools without asking the user, and ask before destructive ones. See [Tool annotations](./tools-reference.md#tool-annotations).
 
 ### Be aware of prompt injection via tool results
 

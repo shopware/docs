@@ -15,16 +15,18 @@ The Vault is a secure, centralized location to store sensitive data such as:
 - Environment variables
 - Build-time secrets
 - SSH keys for accessing private Git repositories
+- Files such as certificates or keystores
 
 Secrets stored in the Vault are reusable across all applications in your organization.
 
 ## Secret Types
 
-| Type       | Description                                      |
-|------------|--------------------------------------------------|
-| `env`      | Runtime environment variables for your app       |
-| `buildenv` | Build-time environment variables                 |
-| `ssh`      | SSH keys for secure Git access                   |
+| Type       | Description                                        |
+| ---------- | -------------------------------------------------- |
+| `env`      | Runtime environment variables for your app         |
+| `buildenv` | Build-time environment variables                   |
+| `ssh`      | SSH keys for secure Git access                     |
+| `file`     | Files mounted at an absolute path in the container |
 
 ## Creating a Secret
 
@@ -45,6 +47,44 @@ sw-paas vault create --type ssh
 ```
 
 After generation, the CLI will output the public key. Add this to your Git hosting provider (e.g., GitHub under **Deploy Keys**).
+
+### Creating a File Secret
+
+A `file` secret is mounted as a file inside the application container, for example a client certificate or a Java keystore:
+
+```sh
+sw-paas vault create --type file --key CLIENT_CERT \
+  --path /var/www/certs/client.pem --file ./client.pem
+```
+
+| Flag     | Description                                                                     |
+| -------- | ------------------------------------------------------------------------------- |
+| `--path` | Absolute path the file is mounted at inside the container. Prompted if omitted. |
+| `--file` | Local file to read the value from. The content is stored verbatim.              |
+
+`--file` keeps binary content intact. Alternatively, pipe the content with `--password-stdin`; for `file` secrets, stdin is also read unmodified.
+
+::: info
+File secrets are mounted read-only and without execute permission. Your application can read the file, but cannot modify or execute it.
+:::
+
+## Updating a Secret
+
+To change the value of an existing secret:
+
+```sh
+sw-paas vault update --secret-id SECRET-ID
+```
+
+Use `--file` or `--password-stdin` to provide the new value non-interactively.
+
+For `file` secrets, `--path` moves the secret to a different mount path. Without `--file` or `--password-stdin`, only the path changes and the content is kept:
+
+```sh
+sw-paas vault update --secret-id SECRET-ID --path /var/www/certs/new-client.pem
+```
+
+If you omit `--path`, the stored path stays untouched. In an interactive terminal, the CLI asks whether you want to change it.
 
 ## Retrieving a Secret
 
@@ -114,14 +154,14 @@ The Shopware PaaS Vault contains both system-managed and user-managed secrets. U
 
 ### Common Secrets Reference
 
-| Secret Name | Description | Managed By | Editable by User | Notes |
-|-------------|-------------|------------|------------------|-------|
-| `STOREFRONT_CREDENTIALS` | Internal storefront credentials | System | No | **Do not delete** - Required for storefront functionality |
-| `GRAFANA_CREDENTIALS` | Grafana dashboard login credentials | System | No | **Do not delete** - Needed for `sw-paas open grafana` |
-| `NATS_USER_CREDENTIALS` | NATS messaging user credentials | System | No | **Do not delete** - Required for internal messaging |
-| `STOREFRONT_PROXY_KEY` | Storefront proxy authentication | System | No | **Do not delete** - Required for routing |
-| `SSH_PRIVATE_KEY` | Deploy SSH key for repository access | User | Yes | See [SSH key workflow](#example-workflow-using-ssh-keys) |
-| `SHOPWARE_PACKAGES_TOKEN` | Token for accessing Shopware packages | User | Yes | Watch for typo variants (e.g. missing underscore: `SHOPWAREPACKAGES_TOKEN`) |
+| Secret Name               | Description                           | Managed By | Editable by User | Notes                                                                       |
+| ------------------------- | ------------------------------------- | ---------- | ---------------- | --------------------------------------------------------------------------- |
+| `STOREFRONT_CREDENTIALS`  | Internal storefront credentials       | System     | No               | **Do not delete** - Required for storefront functionality                   |
+| `GRAFANA_CREDENTIALS`     | Grafana dashboard login credentials   | System     | No               | **Do not delete** - Needed for `sw-paas open grafana`                       |
+| `NATS_USER_CREDENTIALS`   | NATS messaging user credentials       | System     | No               | **Do not delete** - Required for internal messaging                         |
+| `STOREFRONT_PROXY_KEY`    | Storefront proxy authentication       | System     | No               | **Do not delete** - Required for routing                                    |
+| `SSH_PRIVATE_KEY`         | Deploy SSH key for repository access  | User       | Yes              | See [SSH key workflow](#example-workflow-using-ssh-keys)                    |
+| `SHOPWARE_PACKAGES_TOKEN` | Token for accessing Shopware packages | User       | Yes              | Watch for typo variants (e.g. missing underscore: `SHOPWAREPACKAGES_TOKEN`) |
 
 ::: info
 System-managed secrets use the same retrieval mechanism as user-managed secrets, which is why they appear in your vault list. This is intentional to provide transparency into the credentials your environment is using.

@@ -97,7 +97,7 @@ Shopware.Service('cmsService').registerCmsElement({
 ```
 
 | Property         | Description                                                                                |
-|------------------|--------------------------------------------------------------------------------------------|
+| ---------------- | ------------------------------------------------------------------------------------------ |
 | name             | Technical name of your element                                                             |
 | label            | Display name in the UI (preferably as a snippet key)                                       |
 | component        | Vue component for rendering the element in the Administration                              |
@@ -184,7 +184,7 @@ Shopware.Component.register('cms-el-config-dailymotion', {
 **Key points**:
 
 * The `cms-element` mixin provides common props and data-mapping for config objects
-* Use [Shopware Meteor components](https://shopware.design/meteor-components/) for a consistent UI
+* Use [Shopware Meteor components](https://meteor.shopware.com/components/action-menu) for a consistent UI
 
 ### Step 6: Inheritance support for elements
 

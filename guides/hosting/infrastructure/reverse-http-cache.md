@@ -72,8 +72,18 @@ If you look for the old documentation and examples, you can find it [here](https
 
 ::: info
 Since Shopware 6.6, the `TRUSTED_PROXIES` environment variable is no longer taken into account out of the box.
-Make sure to create a Symfony configuration to make it configurable again, as shown in the [trusted_env.yaml example](https://github.com/shopware/recipes/blob/main/shopware/docker/0.1/config/packages/trusted_env.yaml).
+Set `SYMFONY_TRUSTED_PROXIES` in your `.env` file instead:
 :::
+
+```bash
+SYMFONY_TRUSTED_PROXIES=127.0.0.1,10.0.0.0/8
+```
+
+To trust the immediately connecting address, use `REMOTE_ADDR`:
+
+```bash
+SYMFONY_TRUSTED_PROXIES=REMOTE_ADDR
+```
 
 For the most part, using Symfony and Varnish doesn't cause any problem.
 But when a request passes through a proxy, certain request information is sent using either the *standard Forwarded* header or *X-Forwarded* headers.
@@ -111,7 +121,7 @@ shopware:
           - 'varnish-host'
 ```
 
-<PageRef page="https://github.com/shopware/varnish-shopware/blob/main/rootfs/etc/varnish/default.vcl" title="Varnish Configuration" target="_blank" />
+<PageRef page="https://github.com/shopware/varnish-shopware/blob/main/6.7/rootfs/etc/varnish/default.vcl" title="Varnish Configuration" target="_blank" />
 
 Make sure to replace the `__XXX__` placeholders with your actual values.
 
@@ -200,7 +210,7 @@ shopware:
 
 ### Fastly VCL Snippets
 
-You can use the [Deployment Helper to automatically deploy Fastly VCL Snippets and keep them up to date](../installation-updates//deployments/deployment-helper.md).
+You can use the [Deployment Helper to automatically deploy Fastly VCL Snippets and keep them up to date](../installation-updates//deployments/deployment-helper/index.md).
 
 For manual deployment, you can find the VCL Snippets here:
 
@@ -215,13 +225,7 @@ There are a few different cache clearing commands:
 
 1. `bin/console cache:clear` - Clears and warms up the application cache (In versions before 6.7 this command also cleared the HTTP cache)
 2. `bin/console cache:clear:all` - Clears everything, including application cache, cache pools, HTTP cache, and other kernel cache directories (Since version 6.6.8)
-3. `bin/console cache:clear:http` - Clears the reverse proxy cache if enabled, if not it clears the `http` cache pool (Since version 6.6.10)
+3. `bin/console cache:clear:http` - Clears the reverse proxy cache if enabled, if not, it clears the `http` cache pool (Since version 6.6.10)
 4. `bin/console cache:pool:clear --all` - Clears only the object cache (Useful for when you don't want to clear the http cache, pre-version 6.6.10)
 
 If you only want to clear the http cache, use `bin/console cache:clear:http`
-
-::: warning
-`bin/console cache:clear` will also clear the HTTP cache.
-If this is not intended, you should manually delete the `var/cache` folder.
-The object cache can be cleared with `bin/console cache:pool:clear --all` explicitly.
-:::

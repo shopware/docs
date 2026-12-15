@@ -2,7 +2,8 @@
 nav:
   title: Generate a Project SBOM
   position: 6
-
+meta:
+  description: The shopware-cli project sbom command generates a CycloneDX 1.7 JSON SBOM from a Shopware project's composer.lock without running the full CI build.
 ---
 
 # Generate a Project SBOM
@@ -40,7 +41,7 @@ By default, packages from `packages-dev` are **excluded**, matching `project ci`
 ## Command options
 
 | Option                       | Description                                 | Default                             |
-|------------------------------|---------------------------------------------|-------------------------------------|
+| ---------------------------- | ------------------------------------------- | ----------------------------------- |
 | `[path]`                     | Shopware project directory                  | Nearest project / working directory |
 | `--format`                   | SBOM format (`cyclonedx-json` only)         | `cyclonedx-json`                    |
 | `--output` / `-o`            | Output file path                            | `sbom.cdx.json` in the project root |

@@ -11,7 +11,7 @@ A typical E2E test can be complex, with many steps that take a lot of time to co
 
 Cypress got you covered with their best practices as well: So please also look at their best practices to get to know their patterns:
 
-<PageRef page="https://docs.cypress.io/guides/references/best-practices.html" title="Best Practices | Cypress Documentation" target="_blank" />
+<PageRef page="https://docs.cypress.io/app/core-concepts/best-practices" title="Best Practices | Cypress Documentation" target="_blank" />
 
 ::: warning
 We strongly recommend following Cypress's own best practices as well.
@@ -21,13 +21,7 @@ We strongly recommend following Cypress's own best practices as well.
 
 ### Video
 
-When it comes to dividing test types, selecting and prioritizing test cases, and thus designing tests, things get a bit more complicated. We have generally aligned our test strategy with the test pyramid, although not 100%. The pyramid states that end-to-end tests should be written in a few but well-chosen test cases because end-to-end tests are slow and expensive.
-
-At [Shopware Community Day](https://scd.shopware.com/en-US/) 2020, we gave a talk on how we approach automated testing in Shopware, how far we have come on this journey, and what we have gained so far:
-
-<YoutubeRef video="sxvQoWF4KS0" title="A matter of trust – test - #SCD20 (ENG) - YouTube" target="_blank" />
-
-To sum it up briefly, the end-to-end tests are slow and thus expensive to maintain. That is why we need a way to prioritize our test cases.
+When it comes to dividing test types, selecting and prioritizing test cases, and thus designing tests, things get a bit more complicated. We have generally aligned our test strategy with the test pyramid, although not 100%. The pyramid states that end-to-end tests should be written in a few but well-chosen test cases because end-to-end tests are slow and expensive. That is why we need a way to prioritize our test cases.
 
 ### When should I write an end-to-end test
 
@@ -80,7 +74,7 @@ Other examples of steps or workflows to cut off the actual tests are:
 * Logging in to the Administration: You need it in almost every Administration test, but writing it in all tests is pure redundancy and way more error sensitive.
 
 ::: info
-This [scope practice](https://docs.cypress.io/guides/references/best-practices.html#Organizing-Tests-Logging-In-Controlling-State) is also mentioned in the Cypress best practices.
+This [scope practice](https://docs.cypress.io/app/core-concepts/best-practices#Organizing-Tests-Logging-In-Controlling-State) is also mentioned in the Cypress best practices.
 :::
 
 ### Focus on stability first

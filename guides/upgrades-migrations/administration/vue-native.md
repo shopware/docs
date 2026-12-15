@@ -4,17 +4,23 @@ nav:
   position: 15
 ---
 
-# Future Development Roadmap: Moving Towards Vue Native
+# Moving Towards Native Vue
 
 :::info
-The information provided in this article, including timelines and specific implementations, is subject to change.
-This document serves as a general guideline for our development direction.
+This article describes the direction of the migration. For the current plan and the versions it targets, see the [Single File Components roadmap](../../plugins/plugins/administration/single-file-components/roadmap.md).
+:::
+
+:::warning
+The Composition API extension system and the native block system (`sw-block`) described in this article are **experimental**.
+Their APIs can still change; see the [roadmap](../../plugins/plugins/administration/single-file-components/roadmap.md) for the current plan on when they become stable.
 :::
 
 ## Introduction
 
 We are planning a significant shift in our development approach, moving towards a more native Vue.js implementation.
-This document outlines the reasons for this change and provides an overview of our upgrade path.
+This document outlines the reasons for this change and provides an overview of the migration path. It serves as a general guideline for our development direction.
+
+For how to try it today, see the [Single File Components guide](../../plugins/plugins/administration/single-file-components/index.md), which documents the experimental extension system in practice.
 
 ## Current status
 
@@ -60,7 +66,7 @@ Our transition to a more native Vue.js approach is driven by several key factors
 
 #### Why Make This Change?
 
-We aim to better align with Vue's ecosystem, to minimize the amount of specifications new Developers need to learn.
+We aim to better align with Vue's ecosystem to minimize the number of specifications new Developers need to learn.
 The Composition API has become the new standard for Vue documentation and projects across GitHub.
 Renowned libraries like `vue-i18n` are dropping support of the Options API, as seen in their [migration guide](https://vue-i18n.intlify.dev/guide/migration/vue3#summary), and we expect similar transitions from other tools in the ecosystem.
 This also aligns with Vue's best practices, as highlighted in the official [Composition API FAQ](https://vuejs.org/guide/extras/composition-api-faq.html#why-composition-api).
@@ -68,17 +74,16 @@ This also aligns with Vue's best practices, as highlighted in the official [Comp
 #### What Will Change?
 
 We will gradually transform our components from Options API to Composition API. Together with native blocks, this lays the foundation for using Single File Components (SFCs).
-The transformation will be spread across multiple major versions to give all of us enough time to adapt. Take a look at the estimated timeline below.
+The transformation will happen gradually to give all of us enough time to adapt. Breaking changes, like removing the Options API, will only happen in a future major version. The [roadmap](../../plugins/plugins/administration/single-file-components/roadmap.md) tracks the current plan for this transition.
 
-#### Upgrade Path
+#### Migration Path
 
-| Shopware Version | Options API                     | Composition API              |
-|:----------------:|---------------------------------|------------------------------|
-|       6.7        | Standard                        | Experimental                 |
-|       6.8        | Still supported for extensions* | Standard for Core components |
-|       6.9        | Removed completely              | Standard                     |
+The following table shows the current status of both systems and the direction they are heading in:
 
-*Extensions still can register components using the Options API; overwriting Core components needs the Composition API.
+| System                           | Status today | Long-term direction                                                                  |
+| -------------------------------- | ------------ | ------------------------------------------------------------------------------------ |
+| Options API                      | Standard     | Will be deprecated and removed once the migration to the Composition API is complete |
+| Composition API extension system | Experimental | Will become the standard for core components and extensions                          |
 
 ### 2. TwigJS to Native Blocks
 
@@ -94,15 +99,14 @@ Standard tooling like VSCode, ESLint, and Prettier will work out of the box.
 
 We will gradually transform all component templates from external `*.html.twig` files with Twig.js into `.vue` files using the native block implementation.
 
-#### Upgrade Path
+#### Migration Path
 
-| Shopware Version | Twig.Js                         | Native blocks                |
-|:----------------:|---------------------------------|------------------------------|
-|       6.7        | Standard                        | Experimental                 |
-|       6.8        | Still supported for extensions* | Standard for Core components |
-|       6.9        | Removed completely              | Standard                     |
+The following table shows the current status of both systems and the direction they are heading in:
 
-*Extensions still can register components using Twig.js templates; overwriting Core blocks needs the native block implementation.
+| System                     | Status today | Long-term direction                                                            |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------ |
+| Twig.js blocks             | Standard     | Will be deprecated and removed once the migration to native blocks is complete |
+| Native blocks (`sw-block`) | Experimental | Will become the standard for core components and extensions                    |
 
 ### 3. Vuex to Pinia
 
@@ -117,7 +121,7 @@ We will move all core Vuex states to Pinia stores. The public API will change fr
 #### Upgrade Path
 
 | Shopware Version | Vuex                            | Pinia                        |
-|:----------------:|---------------------------------|------------------------------|
+| :--------------: | ------------------------------- | ---------------------------- |
 |       6.7        | Still supported for extensions* | Standard for Core components |
 |       6.8        | Removed completely              | Standard                     |
 
@@ -127,9 +131,9 @@ We will move all core Vuex states to Pinia stores. The public API will change fr
 
 Now let's take a look at how core and extension components will evolve.
 
-### Shopware 6.7
+### Today: The stable extension system
 
-First, we start with the current status, which is still compatible with Shopware 6.7.
+First, we start with the current status: components are registered with the Options API and use Twig.js templates.
 
 #### Core component
 
@@ -142,13 +146,13 @@ Shopware.Component.register('sw-text-field', {
  <input type=text v-model="value" @change="onChange">
  {% endblock %}
  `,
-   
+
    data() {
        return {
            value: null,
  }
  },
-   
+
    methods: {
        onChange() {
            this.$emit('update:value', this.value);
@@ -166,11 +170,11 @@ Shopware.Component.override('sw-text-field', {
    template: `
  {% block sw-text-field %}
  {% parent %}
-       
+
  {{ helpText }}
  {% endblock %}
  `,
-   
+
    props: {
        helpText: {
            type: String,
@@ -196,51 +200,42 @@ Shopware.Component.register('your-crazy-ai-field', {
 })
 ```
 
-### Shopware 6.8
+### Experimental: The native extension system
 
-In Shopware 6.8, the core uses single-file components with the Composition API.
+:::warning
+The APIs shown in this example are experimental and can still change.
+:::
+
+Once components are migrated, the core will use single-file components with the Composition API. You can already try out this system today as an experimental feature.
 
 #### Core component
 
 The core component is added via a single-file component `*.vue` file.
 
 ```vue
+<!-- sw-text-field.vue -->
 <template>
- {# Notice native block component instead of twig blocks #}
- <sw-block name="sw-text-field">
- <input type=text v-model="value" @change="onChange">
- </sw-block>
+    <!-- Notice the native block component instead of Twig blocks -->
+    <sw-block name="sw_text_field_input">
+        <input v-model="value" type="text" @change="onChange">
+    </sw-block>
 </template>
 
 <script setup>
-// Notice Composition API imports
-import { ref, defineEmits } from 'vue';
+// Notice the Composition API imports
+import { ref } from 'vue';
 
-// Notice the new Shopware extension system.Component.createExtendableSetup
-const {value, onChange, privateExample} = Shopware.Component.createExtendableSetup({
- props,
- context,
- name: 'originalComponent',
-}, () => {
- const emit = defineEmits(['update:value']);
+const emit = defineEmits(['update:value']);
 
- const value = ref(null);
- const onChange = () => {
- emit('update:value', value.value)
- }
+const value = ref(null);
+const onChange = () => {
+    emit('update:value', value.value);
+};
 
- const privateExample = ref('This is a private property');
+const privateExample = ref('This is a private property');
 
- return {
- public: {
- value,
- onChange,
- },
- private: {
- privateExample,
- }
- };
-});
+// Notice the compile-time macro: only these bindings can be replaced by an override
+swDefinePublic({ value, onChange });
 </script>
 ```
 
@@ -250,27 +245,21 @@ For overrides, we created a new convention. They must match the `*.override.vue`
 `*.override.vue` files will be loaded automatically in your main entry file.
 
 ```vue
+<!-- sw-text-field.override.vue -->
 <template>
-{# Notice the native block components #}
-<sw-block extends="sw-text-field">
- <sw-block-parent/>
-   
- {{ helpText}}
-</sw-block>
+    <!-- Notice the native block components -->
+    <sw-block extends="sw_text_field_input">
+        <sw-block-parent />
+
+        {{ helpText }}
+    </sw-block>
 </template>
 
 <script setup>
-// Notice Composition API imports
-import { defineProps } from 'vue';
+const helpText = 'Press enter to save';
 
-// This file would also use Shopware.Component.overrideComponentSetup
-// if it would change the existing public API
-const props = defineProps({
- helpText: {
- type: String,
- required: false,
- },
-});
+// Mandatory in every override. List bindings here to replace those of the core component
+swDefineOverride({});
 </script>
 ```
 
@@ -290,15 +279,15 @@ Shopware.Component.register('your-crazy-ai-field', {
 })
 ```
 
-### Shopware 6.9
+### Long-term direction
 
-The only difference for 6.9 is that you can no longer register new components via `Shopware.Component.register`.
+Once the migration is complete and the new systems have left the experimental state, registering components via `Shopware.Component.register` with the Options API or Twig.js templates will no longer be possible. This will only happen in a future major version.
 
 ## FAQ
 
-**Will existing extensions built with the Options API continue to work in Shopware 6.8?**
+**Will existing extensions built with the Options API continue to work?**
 
-When you only use `Shopware.Component.register`, yes. If you also use `Shopware.Component.extend/ override, you need to use the composition API extension approach for that.
+Yes. This includes overrides of components that have been migrated to Single File Components: a compatibility layer keeps them working and logs a deprecation warning. Migrate them to the new system before that layer is removed in a future major version. See the [Roadmap](../../plugins/plugins/administration/single-file-components/roadmap.md#alongside-twig) for more details.
 
 **How can I prepare my development team for the transition to Composition API?**
 
@@ -310,31 +299,31 @@ It works with native Vue.js components; therefore, it is compatible with default
 
 **Can I mix Composition API and Options API components during the transition period?**
 
-Yes, as long as you stick to the limitations from the upgrade paths.
+Yes, as long as you stick to the limitations from the migration paths above.
 
 **How will the migration from Twig.js templates to .vue files affect my existing component overrides?**
 
-You need to migrate all your overrides with Shopware 6.8.
+They keep working for now, with a deprecation warning. Move them to the native block system before Twig.js support is removed in a future major version.
 
 **What tools or resources will be available to help migrate existing components?**
 
-We'll try to provide a code mod to transition your components into SFC. This will not work for all edge cases, so you need to check and transition them manually.
+A codemod that converts existing components into Single File Components is under development. It will not cover every case, so expect to finish some migrations manually. See the [Roadmap](../../plugins/plugins/administration/single-file-components/roadmap.md#the-migration-codemod) for its current status.
 
 **Will there be any performance impact during the transition period when both systems are supported?**
 
 During our tests, we didn't experience any performance issues.
 
-**How does the new `Shopware.Component.createExtendableSetup` function work with TypeScript?**
+**Do Single File Components work with TypeScript?**
 
-It has built-in TypeScript support.
+Yes, including type checking and editor support for your plugin. See [Turn on editor support](../../plugins/plugins/administration/single-file-components/tutorial/set-up-your-environment.md#turn-on-editor-support) in the tutorial.
 
-**What happens to existing extensions using Twig.js templates after version 6.9?**
+**What happens to existing extensions using Twig.js templates once the migration is complete?**
 
-They will stop working with Shopware version 6.9.
+They will stop working once Twig.js support is removed. This will only happen in a future major version.
 
-**Can I start using the native blocks and Composition API in my extensions before version 6.8?**
+**Can I already use the native blocks and Composition API in my extensions today?**
 
-Yes! You can add new components using SFC and native blocks. But you can't extend core components using the old systems or vice versa.
+Yes! Both systems are available as experimental features. You can add new components as Single File Components and use them to extend core components, including those that have not been migrated yet. Keep in mind that experimental APIs can still change. The [Single File Components guide](../../plugins/plugins/administration/single-file-components/index.md) shows how to start.
 
 **Which extensions are affected by these changes?**
 

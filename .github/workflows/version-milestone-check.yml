@@ -1,55 +1,60 @@
 name: Check docs milestone and shopware version
 
+# Docs PRs carry a milestone such as "v6.7.x.x": the shopware/shopware release
+# the documented feature ships in. While that release is not published the PR
+# gets the "Blocked" label. Once it is published, the label is removed and a
+# "ready to be merged" comment is posted, once.
+#
+# The logic lives in .github/scripts/milestone-release-sync.js.
+# Run it by hand first with "dry_run" enabled: it only lists what it would do.
+# Manual runs only execute on the main branch. To try a change to the script
+# from a branch, run it locally, see the header of the script.
+
 on:
   schedule:
-    - cron: '0 10 * * *'
+    # Hourly, not daily. Releases land at varying times and every step is
+    # idempotent, so extra runs change nothing.
+    - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only log what would change, write nothing'
+        type: boolean
+        default: true
+
+# Two overlapping runs could both see "no comment yet" and comment twice.
+concurrency:
+  group: version-milestone-check
+  cancel-in-progress: false
+
+permissions: {}
 
 jobs:
-  check-milestone-and-version:
+  sync-milestones:
+    # This job runs repository scripts with a token that can write to issues
+    # and pull requests. A manual run can target any branch, so only code on
+    # the default branch is allowed to run. Scheduled runs are always on it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
-      - name: Get all open pull requests
-        id: get_open_prs
-        run: |
-          open_prs=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/${{ github.repository }}/pulls?state=open" | jq -r '.[].number' | tr '\n' ' ')
-          echo "open_prs=$open_prs" >> $GITHUB_ENV
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
 
-      - name: Process each pull request
-        run: |
-          for pr_number in $open_prs; do
-            milestone=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-              "https://api.github.com/repos/${{ github.repository }}/pulls/$pr_number" | jq -r .milestone.title)
-            latest_version=$(curl -s https://api.github.com/repos/shopware/shopware/releases/latest | jq -r .tag_name)
-            if [ "$milestone" == "$latest_version" ]; then
-              existing_comments=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/comments" | jq -r '.[].body')
-              if ! echo "$existing_comments" | grep -q "The feature is ready to be merged @Isengo1989 @sushmangupta @bojanrajh"; then
-                curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                  -X POST \
-                  -d "{\"body\": \"The feature is ready to be merged @Isengo1989 @sushmangupta @bojanrajh\"}" \
-                  "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/comments"
-              fi
-              # Remove blocked label if it exists
-              curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/labels" | jq -r '.[].name' | grep -q "blocked" && \
-                curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                  -X DELETE \
-                  "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/labels/blocked"
-            else
-              if [ "$milestone" != "null" ]; then
-                # Add blocked label if it does not exist
-                curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                  "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/labels" | jq -r '.[].name' | grep -q "blocked" || \
-                  curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                    -X POST \
-                    -d "{\"labels\": [\"blocked\"]}" \
-                    "https://api.github.com/repos/${{ github.repository }}/issues/$pr_number/labels"
-              fi
-            fi
-          done
+      - name: Run unit tests
+        run: node --test .github/scripts/milestone-release-sync.test.js
+
+      - name: Sync milestones with Shopware releases
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: node .github/scripts/milestone-release-sync.js

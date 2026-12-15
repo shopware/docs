@@ -2,7 +2,8 @@
 nav:
   title: MCP Concepts
   position: 15
-
+meta:
+  description: Shopware's MCP server uses tools for actions and queries, resources for read-only reference data, and prompts for domain guidance and task workflows.
 ---
 
 # MCP Concepts
@@ -74,13 +75,13 @@ sequenceDiagram
 ## Comparison
 
 |                                    | Tool                             | Resource                              | Prompt                                |
-|------------------------------------|----------------------------------|---------------------------------------|---------------------------------------|
-| **Invocation** | Agent decides when to call       | Client or agent fetches               | User selects in client                |
-| **Parameters** | Yes, typed and named             | URI only                              | Optional arguments                    |
-| **Can write data** | Yes                              | No                                    | No                                    |
+| ---------------------------------- | -------------------------------- | ------------------------------------- | ------------------------------------- |
+| **Invocation**                     | Agent decides when to call       | Client or agent fetches               | User selects in client                |
+| **Parameters**                     | Yes, typed and named             | URI only                              | Optional arguments                    |
+| **Can write data**                 | Yes                              | No                                    | No                                    |
 | **Has description to guide agent** | Yes                              | No                                    | Yes                                   |
-| **Counts as a tool call** | Yes                              | No                                    | No                                    |
-| **Best for** | Actions, queries with parameters | Reference lookups, pre-loaded context | System instructions, workflow recipes |
+| **Counts as a tool call**          | Yes                              | No                                    | No                                    |
+| **Best for**                       | Actions, queries with parameters | Reference lookups, pre-loaded context | System instructions, workflow recipes |
 
 ## How they work together
 

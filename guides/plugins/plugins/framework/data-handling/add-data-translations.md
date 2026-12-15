@@ -11,6 +11,8 @@ nav:
 
 In this guide you'll learn how to add translations to entities.
 
+When reading translated data later, prefer `entity.translated.field` in storefront and sales-channel contexts, and use the plain `entity.field` in Admin/CRUD flows where you need the value stored for the current language. See [Plain vs translated entity fields](../../../../../concepts/framework/translations/plain-vs-translated-fields.md).
+
 ## Prerequisites
 
 This guide is built upon the [Plugin base guide](../../plugin-base-guide), but any plugin will work here. Just note that all examples are using the plugin mentioned above.
@@ -18,7 +20,7 @@ This guide is built upon the [Plugin base guide](../../plugin-base-guide), but a
 In order to create data translations you need an existing entity, as this guide is based on the [Adding custom complex data](add-custom-complex-data) guide, you should have a look at it first.
 
 ::: info
-Refer to this video on **[Translating your entity](https://www.youtube.com/watch?v=FfqxfQl3I4w)** that deals with data translations. Also available on our free online training ["Shopware 6 Backend Development"](https://academy.shopware.com/courses/shopware-6-backend-development-with-jisse-reitsma).
+For Academy learning content on custom entities and translations, see our free learning path **["Shopware 6 Backend Development Intermediate"](https://hub.shopware.com/learn/path/shopware-backend-development-intermediate)**.
 :::
 
 ## Creating the migration
@@ -80,10 +82,6 @@ CREATE TABLE IF NOT EXISTS `swag_example_translation` (
     COLLATE = utf8mb4_unicode_ci;
 SQL;
         $connection->executeStatement($query);
-    }
-
-    public function updateDestructive(Connection $connection): void
-    {
     }
 }
 ```

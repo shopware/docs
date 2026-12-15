@@ -49,6 +49,9 @@ If no SDK is available for your language, you can implement the registration pro
 
 The registration request is made via a `GET` request to the URL you provide in your app's manifest file.
 
+Before sending it, Shopware verifies that its `APP_URL` reaches this installation.
+If the verification fails, the request is not sent; see [APP_URL Verification](app-url-verification.md).
+
 <<< @/docs/snippets/config/app/setup.xml
 
 The following query parameters will be sent with the request:
@@ -268,6 +271,10 @@ As this process is also used for secret rotation, your app **must generate a new
 To prevent failure of in-flight requests during the secret rotation, your app **should accept the old secret in parallel** with the new secret for a short period (e.g., 1 minute). After that grace period, the signatures based on the old secret **must be** considered invalid.
 :::
 
+::: info
+On the Shopware side, a rotation or install whose confirmation is interrupted stays recoverable: re-running either `app:install` or `app:secret:rotate` re-registers the app with the secrets it might still hold. See [App Secret Rotation & Recovery](app-secret-recovery.md) for the state model, the possible outcomes, and what to do when no secret is accepted.
+:::
+
 ## Requirements
 
 Apps can declare requirements in their manifest that must be met for the app to function properly. For example, an app that communicates with the shop via the Admin API will fail if the shop is not publicly accessible — declaring that upfront avoids a registration attempt that is guaranteed to fail. Shopware validates requirements during installation and updates in `prod` environments. If a requirement is not met, the installation is rejected with a descriptive error before the app attempts registration.
@@ -388,11 +395,11 @@ Apps can also register for lifecycle events of their own, namely installation, u
 For example, they may be used to delete user-relevant data from your data stores once somebody removes your app from their shop.
 
 | Event             | Description                              |
-|:------------------|:-----------------------------------------|
-| `app.installed` | Triggers once the app is installed       |
-| `app.updated` | Triggers if the app is updated           |
-| `app.deleted` | Triggers once the app is removed         |
-| `app.activated` | Triggers if an inactive app is activated |
+| :---------------- | :--------------------------------------- |
+| `app.installed`   | Triggers once the app is installed       |
+| `app.updated`     | Triggers if the app is updated           |
+| `app.deleted`     | Triggers once the app is removed         |
+| `app.activated`   | Triggers if an inactive app is activated |
 | `app.deactivated` | Triggers if an active app is deactivated |
 
 <Tabs>
@@ -490,18 +497,29 @@ It is especially assumed that the environment variable will change when a shop i
 Remember that this is only relevant for apps that have their own backends and where communication between app backends and shopware is necessary.
 That is why simple themes are not affected by shop migrations, and they will continue to work.
 
-### Detecting APP_URL changes
+### Detecting a moved or copied shop
 
-Every time a request is made against an app backend, Shopware checks whether the current APP_URL differs from the one used when Shopware generated an ID for this shop.
-If the APP_URL differs, Shopware will stop sending requests to the installed apps to prevent data corruption on the apps' side.
-Now the user can resolve the issue using one of the following strategies.
-The user can either run a strategy with the `bin/console app:url-change:resolve` command, or with a modal that pops up when the Administration is opened.
+Together with the shop ID, Shopware stores fingerprints of the environment it was generated in.
+Before each request to an app backend, Shopware compares them with the current environment, and each changed fingerprint adds to a score:
 
-### APP_URL change resolver
+| Fingerprint           | Score when it changes                                |
+| --------------------- | ---------------------------------------------------- |
+| `APP_URL`             | 100                                                  |
+| Installation path     | Up to 100, depending on how much of the path changed |
+| Sales channel domains | 25                                                   |
 
-* **MoveShopPermanently**: This strategy should be used if the live production shop is migrated from one URL to another.
+From a score of 75, Shopware stops sending requests to the installed apps to prevent data corruption on the apps' side.
+Changing `APP_URL` alone is enough to stop the requests. A new release directory from a deployment usually isn't.
+`bin/console app:shop-id:check` shows the stored and current fingerprints with their scores.
+
+The user resolves the situation with one of the following strategies, either with the `bin/console app:shop-id:change` command or in a modal that pops up when the Administration is opened.
+
+### Strategies
+
+* **Keep the shop identifier** (`move-shop-permanently`): This strategy should be used if the live production shop is migrated from one URL to another.
 This strategy notifies all apps about the APP_URL change, and the apps keep working as before, including any data already associated with that shop.
 It is important to note that in this case, apps in the old installation on the old URL (if it is still running) will stop working.
+Never use it for a copy: the copy takes over the app registrations of the shop it was copied from, and the apps stop working there.
 
 Technically, this is achieved by rerunning the registration process for all apps.
 During registration, the same shopId is used as before, but with a different shop-url and a different key pair for communicating with the Shopware API.
@@ -510,10 +528,13 @@ Also, you must generate a new communication secret during this registration proc
 This way, it is ensured that the apps are notified of the new URL and that the integration with the old installation stops working.
 because a new communication secret is associated with the given shopId that the old installation does not know.
 
-* **ReinstallApps**: This strategy makes sense to use in the case of the staging shop.
+* **Generate a new shop identifier** (`reinstall-apps`): Use this for a copy of a shop, such as staging, when you want to use the apps in the copy.
 By running this strategy, all installed apps will be reinstalled.
 This means that this installation will get a new shopId, which is used during registration.
 
 As the new installation will get a new shopId, the installed apps will continue working on the old installation as before, but, as a consequence, the data on the app's side associated with the old shopId cannot be accessed on the new installation.
 
-* **UninstallApps**: This strategy will simply uninstall all apps on the new installation, thus keeping the old installation working like before.
+* **Uninstall apps** (`uninstall-apps`): This strategy will simply uninstall all apps on the new installation, thus keeping the old installation working like before.
+
+Before MoveShopPermanently or ReinstallApps registers the apps again, Shopware verifies that `APP_URL` reaches this installation.
+If the [verification](app-url-verification.md) fails, the strategy stops and the shop ID stays unchanged.

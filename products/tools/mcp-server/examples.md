@@ -2,7 +2,8 @@
 nav:
   title: Examples
   position: 50
-
+meta:
+  description: Shopware MCP Server examples show AI agent workflows for entity searches and updates, order state transitions, system configuration, analytics, and media.
 ---
 
 # Examples
@@ -234,7 +235,7 @@ Use `shopware://currencies` to find `currencyId`. Use `shopware-entity-search` o
 ```json [Tool: shopware-entity-aggregate]
 {
     "entity": "order",
-    "aggregations": "[{\"type\": \"date-histogram\", \"name\": \"ordersByMonth\", \"field\": \"orderDateTime\", \"interval\": \"month\"}]"
+    "aggregations": "[{\"type\": \"histogram\", \"name\": \"ordersByMonth\", \"field\": \"orderDateTime\", \"interval\": \"month\"}]"
 }
 ```
 

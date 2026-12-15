@@ -2,12 +2,27 @@
 nav:
   title: Extending the MCP Server
   position: 55
-
+meta:
+  description: Extend the Shopware MCP server with tools, prompts, and resources using app webhooks, plugin PHP attributes and service tags, or Symfony bundles.
 ---
 
 # Extending the MCP Server
 
 You can add three capability types to the MCP server: **tools**, **prompts**, and **resources**. There are three ways to implement them: as an **app** (webhook-based, works in Shopware Cloud), a **plugin** (in-process PHP, full DAL access), or a **Symfony bundle** (in-process, always active, no install lifecycle).
+
+:::info Compatibility with earlier Shopware versions
+This page describes Shopware 6.7.14.0 and later, where the feature flag is
+removed, the MCP server is always enabled, and tool groups and toolsets exist.
+
+On a Shopware 6.7 version earlier than 6.7.14.0, enable the server by setting
+`MCP_SERVER=1` in the environment. Those versions have no tool groups, so
+`#[McpToolGroup]` does not exist yet and every allowed tool is advertised
+directly.
+
+Register extension capabilities normally in both cases. The flag controls the
+MCP server itself; extension services do not need a `shopware.feature` tag.
+See [Configuration](./configuration.md) for the full version matrix.
+:::
 
 This page is a quick reference. For step-by-step guides, see:
 
@@ -27,7 +42,7 @@ Tools let the AI agent call your code to take action or fetch data.
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-prefixed with the app name. Use `<required-privileges>` to help the admin UI warn operators about missing ACL roles. Use `url="/..."` to route to an app script instead of an external URL.
+Declare in `Resources/mcp.xml`, handle via webhook POST. The full name is auto-prefixed with the app name, and all tools from an active app form a toolset named after the app's technical name. Use `<required-privileges>` to help the admin UI warn operators about missing ACL roles. Use `url="/..."` to route to an app script instead of an external URL.
 
 ```xml
 <mcp-tools>
@@ -56,19 +71,30 @@ PHP class with `#[McpTool]` on the class, tagged `shopware.mcp.tool` in `service
 
 ```php
 #[McpTool(name: 'swag-my-plugin-orders', title: 'Order List', description: 'List recent orders.')]
+#[McpToolGroup('swag-my-plugin')]
 #[McpToolRequires('order:read')]
 class OrdersTool extends McpToolResponse
 {
-    public function __invoke(int $limit = 10): string
+    public function __invoke(int $limit = 10): McpToolResult
     {
         $context = $this->contextProvider->getContext();
-        if ($error = $this->requirePrivilege($context, 'order:read')) {
+        if ($error = $this->requirePrivilegeResult($context, 'order:read')) {
             return $error;
         }
-        // ... query and return $this->success([...])
+        // ... query and return $this->successResult([...])
     }
 }
 ```
+
+Since 6.7.17.0, a tool returns a `McpToolResult`. Returning the `{"success": …}` string of `success()` and `error()` is deprecated, see [Create the tool class](../../../guides/plugins/plugins/mcp-server.md#step-1-create-the-tool-class).
+
+`#[McpToolGroup]` is optional and accepts exactly one group. Without it,
+Shopware uses the longest hyphen-separated name prefix that the tool shares with
+another tool that also has no explicit group. For example,
+`swag-my-plugin-orders` and `swag-my-plugin-products` form the group
+`swag-my-plugin`. A tool without a longer shared prefix falls back to its first
+name segment, such as `swag`. Define the attribute explicitly when the inferred
+group should not change with the registered tool catalogue.
 
 → [Full plugin guide](../../../guides/plugins/plugins/mcp-server.md): class structure, DI, pitfalls, verification
 
@@ -76,7 +102,7 @@ class OrdersTool extends McpToolResponse
 
 <Tab title="Bundle">
 
-Identical PHP class and `services.php` as a plugin. Load services unconditionally in the bundle's `build()` method — the MCP feature flag gates the HTTP endpoint, not the service registration:
+Identical PHP class and `services.php` as a plugin. Load services unconditionally in the bundle's `build()` method:
 
 ```php
 public function build(ContainerBuilder $container): void
@@ -84,8 +110,6 @@ public function build(ContainerBuilder $container): void
     // load services.php with shopware.mcp.tool tag
 }
 ```
-
-To register the bundle itself only when the MCP feature is active, gate the entry in `config/bundles.php` — see [Optional bundles](../../../guides/plugins/plugins/bundle.md#optional-bundles).
 
 Bundles have no install/activate lifecycle. They are always active when registered in `config/bundles.php`.
 
@@ -103,7 +127,7 @@ Prompts give the AI context and instructions before tool calls start. Return an 
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml`. Webhook body uses `prompt` instead of `tool`. Return an array of message objects:
+Declare in `Resources/mcp.xml`. The webhook body has the same shape as for tools: `tool` holds the prompt name and `arguments` is empty. Return an array of message objects:
 
 ```xml
 <mcp-prompts>
@@ -145,7 +169,7 @@ class MyPluginContextPrompt
 
 <Tab title="Bundle">
 
-Identical to the plugin pattern. Register with `shopware.mcp.prompt` and load services unconditionally in `build()` — the MCP feature flag gates the HTTP endpoint, not service registration.
+Identical to the plugin pattern. Register with `shopware.mcp.prompt` and load services unconditionally in `build()`.
 
 </Tab>
 
@@ -159,7 +183,7 @@ Resources expose read-only reference data via a URI without consuming the tool's
 
 <Tab title="App">
 
-Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). Webhook body uses `resource` instead of `tool`:
+Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (webhook endpoint). The webhook body has the same shape as for tools: `tool` holds the resource name and `arguments` holds the `uri`:
 
 ```xml
 <mcp-resources>
@@ -172,8 +196,10 @@ Declare in `Resources/mcp.xml` with both a `uri` (MCP identifier) and a `url` (w
 ```
 
 ```json
-{"uri": "my-erp://status", "mimeType": "application/json", "text": "{\"connected\": true}"}
+{"mimeType": "application/json", "text": "{\"connected\": true}"}
 ```
+
+Since 6.7.17.0, the response must be a JSON object with a `text` string or a base64-encoded `blob` string. Plain text is no longer accepted. Shopware uses the `uri` from `mcp.xml` and ignores a `uri` in the response.
 
 → [Full app guide](../../../guides/plugins/apps/mcp-server.md#webhook-protocol)
 
@@ -205,7 +231,7 @@ class MyPluginConfigResource
 
 <Tab title="Bundle">
 
-Identical to the plugin pattern. Register with `shopware.mcp.resource` and load services unconditionally in `build()` - the MCP feature flag gates the HTTP endpoint, not service registration.
+Identical to the plugin pattern. Register with `shopware.mcp.resource` and load services unconditionally in `build()`.
 
 </Tab>
 
@@ -214,10 +240,10 @@ Identical to the plugin pattern. Register with `shopware.mcp.resource` and load 
 ## Summary
 
 |                    | App                                                                     | Plugin                                               | Bundle         |
-|--------------------|-------------------------------------------------------------------------|------------------------------------------------------|----------------|
-| **Tool**           | `<mcp-tool>` in `mcp.xml` + webhook handler                             | `#[McpTool]` class + `shopware.mcp.tool` tag         | Same as plugin |
+| ------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------- | -------------- |
+| **Tool**           | `<mcp-tool>` in `mcp.xml` + webhook handler                             | Attributes + `shopware.mcp.tool` service tag         | Same as plugin |
 | **Prompt**         | `<mcp-prompt>` in `mcp.xml` + webhook returns message array             | `#[McpPrompt]` class + `shopware.mcp.prompt` tag     | Same as plugin |
-| **Resource**       | `<mcp-resource>` in `mcp.xml` + webhook returns `{uri, mimeType, text}` | `#[McpResource]` class + `shopware.mcp.resource` tag | Same as plugin |
+| **Resource**       | `<mcp-resource>` in `mcp.xml` + webhook returns `{mimeType, text}`      | `#[McpResource]` class + `shopware.mcp.resource` tag | Same as plugin |
 | **Context access** | Via `source.shopId` in webhook body                                     | `McpContextProvider::getContext()`                   | Same as plugin |
 | **DAL access**     | No (remote process)                                                     | Full                                                 | Full           |
 | **Lifecycle**      | App install/update                                                      | Plugin install/activate                              | Always active  |
