@@ -10,7 +10,11 @@ meta:
 
 This page lists what changed in the MCP server per Shopware version and what to check after an update. The other pages describe the current version. For the settings themselves, see [Configuration](./configuration.md).
 
-## Upgrading to Shopware 6.7.18.0
+## Upgrading to Shopware 6.7.18.0 (upcoming) {#upgrading-to-shopware-6-7-18-0}
+
+:::info Upcoming release
+Shopware 6.7.18.0 is not released yet. This section describes the planned changes, and they can still change before the release.
+:::
 
 Shopware 6.7.18.0 changes the following:
 
