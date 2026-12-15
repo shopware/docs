@@ -16,6 +16,14 @@ Initialize a new project in your organization by specifying its name, repository
 sw-paas project create
 ```
 
+When the command prompts for the repository, enter the SSH URL of your repository, for example `git@github.com:<organization>/<repository>.git`.
+
+If your Git server uses a custom username instead of `git`, enter the repository in the following format:
+
+```text
+ssh://<username>@<host>:<port>/<organization>/<repository>.git
+```
+
 Ensure that Shopware PaaS Native has access to the repository by following [this guide](../guides/setting-up-repository-access.md).
 
 ## List All Projects
