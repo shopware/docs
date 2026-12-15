@@ -19,11 +19,12 @@ If you cannot upgrade immediately, install and keep the [Security Plugin](../../
 
 ## Published vulnerabilities
 
-Shopware publishes all security advisories on GitHub. Use the table below as your central entry point for vulnerability tracking:
+Shopware publishes security advisories on GitHub and hub.shopware.com. Use the table below as your central entry point for vulnerability tracking:
 
 | Scope | Description | Link |
 |-------|-------------|------|
 | Published Shopware vulnerabilities | Complete list of published Shopware advisories, including affected version ranges, severity, and mitigation details | [Shopware security advisories (published)](https://github.com/shopware/shopware/security/advisories?state=published) |
+| Security advisories portal | Overview page for Shopware security advisories on the Shopware hub | [Shopware security advisories portal](https://hub.shopware.com/security-advisories) |
 
 ## Basic hardening checklist
 
