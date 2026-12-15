@@ -64,6 +64,8 @@ AlwaysValidRule
 Analytics
 AndRule
 Anonymizing
+Anthropic
+Anthropic's
 ApiAware
 ApiContext
 ApiController
@@ -305,6 +307,7 @@ DIC
 DIC EntityRepository
 DNF
 DNS
+DOCX
 DOM
 DOMPurify
 DS
@@ -340,6 +343,7 @@ DelayAction
 DelayAware
 DelegatingLoader
 Deleter
+DeliveryContainerRule
 Deno
 Denormalization
 Denylist
@@ -556,6 +560,7 @@ KMS
 KV
 Kibana
 Kubernetes
+LD
 LLM
 LLMs
 LOCALAPPDATA
@@ -1770,6 +1775,7 @@ memoized
 mercure
 mergeWith
 metapackage
+microdata
 middleware
 middlewares
 minPurchase
@@ -2086,6 +2092,7 @@ statesfacade
 statusCode
 stderr
 stdin
+stdio
 stdout
 stemmer
 stemmers
@@ -2183,6 +2190,7 @@ typehinted
 ui
 umask
 un
+unary
 uncomment
 uncommenting
 uncompiled

@@ -19,7 +19,7 @@ These tasks are registered by default:
 | Name                                | Run interval (seconds) |
 | ----------------------------------- | ---------------------- |
 | log_entry.cleanup                   | 86400                  |
-| shopware.invalidate_cache           | 20                     |
+| shopware.invalidate_cache           | 300                    |
 | app_update                          | 86400                  |
 | app_delete                          | 86400                  |
 | version.cleanup                     | 86400                  |

@@ -10,31 +10,76 @@ meta:
 
 ## Quick reference
 
-| Symptom                                                       | Likely cause                                           | Fix                                                                                         |
-| ------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `Authentication failed. Configure your MCP client...`         | Wrong or missing credentials                           | Check `sw-access-key` / `sw-secret-access-key` in your client config                        |
-| HTTP 401 with JSON-RPC code `-32001`                          | Bearer token missing, invalid, or expired              | Send a bearer token if it is missing, otherwise get a new one; the message names the reason |
-| `Tool "X" is not enabled in your MCP allowlist.`              | Tool not enabled for this integration                  | Settings → Integrations → Edit MCP Allowlist → enable the tool                              |
-| `Resource "X" is not enabled in your MCP allowlist.`          | Resource not enabled for this integration              | Settings → Integrations → Edit MCP Allowlist → enable the resource                          |
-| `Prompt "X" is not enabled in your MCP allowlist.`            | Prompt not enabled for this integration                | Settings → Integrations → Edit MCP Allowlist → enable the prompt                            |
-| `Missing privilege: {entity}:read`                            | Integration role lacks the permission                  | Assign an ACL role with the required privilege, or use `--admin`                            |
-| Only three tools appear in a fresh session                    | Expected progressive discovery behavior                | Use `shopware-tool-search` or enable a toolset with `shopware-toolset-enable`               |
-| Allowed tool missing from `tools/list`                        | Its toolset is not enabled                             | Search for the tool, enable its toolset, then refresh `tools/list`                          |
-| Enabled toolset does not appear                               | Client ignored `notifications/tools/list_changed`      | Refresh `tools/list` manually, or connect with `?toolsets=<name>`                           |
-| Enabled toolset never appears in claude.ai                    | Client reads `tools/list` once per connection          | Add `?toolsets=<name>` to the connection URL (6.7.15.0 and later)                           |
-| No tools appear in `tools/list`                               | Discovery tools were removed by global `allowed_tools` | Add all three discovery tools to `shopware.mcp.allowed_tools`                               |
-| Admin integration but tool still blocked                      | Per-integration allowlist is set                       | Admin bypasses ACL only; the integration allowlist still applies                            |
-| Tool search returns every tool for an admin user              | Admin user login bypasses the per-user allowlist       | Use a non-admin user when the per-user allowlist must apply                                 |
-| `shopware-tool-search` returns nothing                        | Query too vague; low-scoring matches are dropped       | Search with concrete domain wording, or list toolsets with `shopware-toolsets-list`         |
-| `Cannot enable an MCP toolset without an active MCP session.` | Client did not send the `Mcp-Session-Id` header        | Complete the `initialize` handshake and send the returned session ID with every request     |
-| `Invalid value for pagination parameter "cursor"`             | Cursor is stale, malformed, or from another principal  | Restart the list from the first page without a `cursor`                                     |
-| Toolsets are forgotten between requests                       | Session store is not shared across workers             | Use a Redis session store in multi-server setups                                            |
-| Session rejected after updating to 6.7.15.0                   | Each server now has its own session store              | Send `initialize` again to get a new session                                                |
-| Tool missing entirely                                         | Extension inactive or capability registration missing  | Check `bin/console debug:mcp`                                                               |
-| Prompts and resources missing from `debug:mcp`                | Since 6.7.15.0, the command lists tools only           | Run `bin/console debug:mcp --native`                                                        |
-| `ECONNREFUSED` or "fetch failed"                              | Server not running or wrong URL                        | Start Shopware and verify the URL in your client config                                     |
-| Client shows "Needs authentication" after failed connect      | Client fell back to `/register` OAuth endpoint         | Verify the credentials and ensure the URL ends with `/api/_mcp`                             |
-| A tool returns `shopware://tool-result/...` instead of data   | Result exceeded 100 KB and was offloaded               | Read the URI as a resource, or narrow the request with a smaller `limit` or fewer fields    |
+### Connection and authentication
+
+| Symptom                                                  | Likely cause                                                              | Fix                                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Authentication failed. Configure your MCP client...`    | Wrong or missing credentials                                              | Check `sw-access-key` / `sw-secret-access-key` in your client config                                        |
+| HTTP 401 with JSON-RPC code `-32001`                     | Bearer token missing, invalid, or expired                                 | Send a bearer token if it is missing, otherwise get a new one; the message names the reason                 |
+| `ECONNREFUSED` or "fetch failed"                         | Server not running or wrong URL                                           | Start Shopware and verify the URL in your client config                                                     |
+| Client shows "Needs authentication" after failed connect | Client fell back to `/register` OAuth endpoint                            | Verify the credentials and ensure the URL ends with `/api/_mcp`                                             |
+| HTTP 429 `MCP endpoint throttled for N seconds.`         | Rate limit `mcp_admin_api` or `mcp_store_api` exceeded                    | Wait the given time, or raise the limit, see [Rate limiting](./configuration.md#rate-limiting)              |
+| HTTP 403 `Forbidden: Invalid Origin header.`             | Browser client on an origin the shop does not accept (6.7.17.0 and later) | Add the origin to `shopware.mcp.allowed_origins`, see [Allowed origins](./configuration.md#allowed-origins) |
+
+### OAuth
+
+| Symptom                                               | Likely cause                                                                       | Fix                                                     |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `401` with `invalid_client` instead of the login page | Client ID not registered, or cache not cleared after adding it                     | See [OAuth troubleshooting](./oauth.md#troubleshooting) |
+| `400` with `FRAMEWORK__OAUTH_INVALID_REDIRECT_URI`    | Redirect URI doesn't match a registered one exactly                                | See [OAuth troubleshooting](./oauth.md#troubleshooting) |
+| `400` with `FRAMEWORK__OAUTH_INSECURE_REDIRECT_URI`   | Redirect URI uses `http` on a host other than `localhost`, `127.0.0.1`, or `[::1]` | See [OAuth troubleshooting](./oauth.md#troubleshooting) |
+| Token request fails with `invalid_target`             | Administration built before 6.7.17.0, or `resource` names another URL              | See [OAuth troubleshooting](./oauth.md#troubleshooting) |
+
+### Allowlist and permissions
+
+| Symptom                                              | Likely cause                                                                                   | Fix                                                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `Tool "X" is not enabled in your MCP allowlist.`     | Tool not in the effective allowlist of the integration, the user, or both                      | Enable it under Settings → Integrations → Edit MCP Allowlist, or on the user detail page |
+| `Resource "X" is not enabled in your MCP allowlist.` | Resource not in the effective allowlist                                                        | Enable it under Settings → Integrations → Edit MCP Allowlist, or on the user detail page |
+| `Prompt "X" is not enabled in your MCP allowlist.`   | Prompt not in the effective allowlist                                                          | Enable it under Settings → Integrations → Edit MCP Allowlist, or on the user detail page |
+| `Missing privilege: {entity}:read`                   | Integration role lacks the permission                                                          | Assign an ACL role with the required privilege, or use `--admin`                         |
+| Admin integration but tool still blocked             | Tool is not in the integration allowlist, and an unset allowlist allows nothing since 6.7.16.0 | Admin bypasses ACL only; select the tool in the integration allowlist                    |
+| Tool search returns every tool for an admin user     | Admin user login bypasses the per-user allowlist                                               | Use a non-admin user when the per-user allowlist must apply                              |
+
+### Discovery and toolsets
+
+| Symptom                                           | Likely cause                                                    | Fix                                                                                 |
+| ------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Only three tools appear in a fresh session        | Expected progressive discovery behavior                         | Use `shopware-tool-search` or enable a toolset with `shopware-toolset-enable`       |
+| Allowed tool missing from `tools/list`            | Its toolset is not enabled                                      | Search for the tool, enable its toolset, then refresh `tools/list`                  |
+| Enabled toolset does not appear                   | Client ignored `notifications/tools/list_changed`               | Refresh `tools/list` manually, or connect with `?toolsets=<name>`                   |
+| Enabled toolset never appears in claude.ai        | Client reads `tools/list` once per connection                   | Add `?toolsets=<name>` to the connection URL (6.7.15.0 and later)                   |
+| No tools appear in `tools/list`                   | Discovery tools were removed by global `allowed_tools`          | Add all three discovery tools to `shopware.mcp.allowed_tools`                       |
+| `shopware-tool-search` returns nothing            | Query too vague; low-scoring matches are dropped                | Search with concrete domain wording, or list toolsets with `shopware-toolsets-list` |
+| `Invalid value for pagination parameter "cursor"` | Cursor is stale, malformed, or from another user or integration | Restart the list from the first page without a `cursor`                             |
+| Tool missing entirely                             | Extension inactive or capability registration missing           | Check `bin/console debug:mcp`                                                       |
+
+### Sessions
+
+| Symptom                                                                      | Likely cause                                                                         | Fix                                                                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `Cannot enable an MCP toolset without an active MCP session.`                | Client did not send the `Mcp-Session-Id` header                                      | Complete the `initialize` handshake and send the returned session ID with every request            |
+| `shopware-toolset-enable is not available on protocol revision 2026-07-28 …` | No `Mcp-Session-Id` header (6.7.17.0 and later), or client on the stateless revision | Send the session ID of `initialize` with every request, or select toolsets with `?toolsets=<name>` |
+| Toolsets are forgotten between requests                                      | Session store is not shared across workers                                           | Use a Redis session store in multi-server setups                                                   |
+
+### Tool calls and results
+
+| Symptom                                                                            | Likely cause                                                                     | Fix                                                                                                                        |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Invalid criteria: /aggregations/0/...`                                            | Malformed criteria, filter, or aggregation definition                            | Fix the element named by the JSON pointer and retry                                                                        |
+| A tool returns `shopware://tool-result/...` instead of data                        | Result exceeded 100 KB and was offloaded                                         | Read the URI with `resources/read` within one hour, with the same credentials or `sw-context-token`, or narrow the request |
+| `Tool result "X" not found. It may have expired or been stored by another caller.` | Link older than one hour, read by another caller, or removed by the cleanup task | Call the tool again                                                                                                        |
+
+### Upgrades
+
+| Symptom                                                                        | Likely cause                                                          | Fix                                                                                                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| All tool calls rejected after updating to 6.7.16.0                             | Integration or non-admin user has no allowlist                        | Select capabilities, see [allowlist per user or integration](./configuration.md#per-principal-allowlist)      |
+| Resources or prompts gone after updating to 6.7.16.0                           | Allowlist stores `null` for that type                                 | Switch **All** on again for that type, or select the capabilities, and save                                   |
+| Session rejected after updating to 6.7.15.0                                    | Each server now has its own session store                             | Send `initialize` again to get a new session                                                                  |
+| HTTP 404 `Session not found or has expired.` after updating to 6.7.17.0        | Session opened before the update, or by another user or integration   | Send `initialize` again to get a new session                                                                  |
+| Prompts and resources missing from `debug:mcp`                                 | Since 6.7.15.0, the command lists tools only                          | Run `bin/console debug:mcp --native`                                                                          |
+| Plugin tool no longer advertised in a fresh session after updating to 6.7.16.0 | Tool declared the reserved `discovery` group and was moved to `other` | Give the tool its own group, and connect with `?toolsets=<group>` or enable it with `shopware-toolset-enable` |
 
 ## Connection issues
 
@@ -56,6 +101,8 @@ If you see this state, the root cause is in your credentials or URL, not the fal
 2. Confirm your `sw-secret-access-key` matches the secret shown when the integration was created.
 3. Confirm the URL in your client config ends with `/api/_mcp` (not `/api/_action/mcp/tools` or the shop root).
 
+Since Shopware 6.7.17.0, clients can sign in with OAuth instead of integration credentials, see [OAuth login](./oauth.md).
+
 ## Client-specific issues
 
 ### Claude Code: "Does not adhere to MCP server configuration schema"
@@ -71,9 +118,9 @@ Claude Code requires `"type": "http"` in `.mcp.json`. The MCP spec transport nam
             "headers": {
                 "sw-access-key": "SWIA...",
                 "sw-secret-access-key": "..."
- }
- }
- }
+            }
+        }
+    }
 }
 ```
 
@@ -121,7 +168,7 @@ flowchart LR
 
 **Authentication (Layer 1):** Pass `sw-access-key` and `sw-secret-access-key` headers. Obtain credentials from Settings → Integrations.
 
-**MCP Allowlist (Layer 2):** Allowlists are scoped per principal: each integration has its own allowlist under **Settings → Integrations → Edit MCP Allowlist**, and each user has their own under **Settings → Users & Permissions → [user] → MCP tool allowlist**. `null` per type means all capabilities of that type are accessible; an empty array `[]` means none are accessible. The three server-owned discovery tools remain available, but cannot expose or enable tools denied by the effective allowlist. The `admin` flag on an integration does **not** bypass the allowlist; it only bypasses layer 3 (ACL).
+**MCP Allowlist (Layer 2):** Allowlists are scoped per user or integration: each integration has its own allowlist under **Settings → Integrations → Edit MCP Allowlist**, and each user has their own under **Settings → Users & Permissions → [user] → MCP tool allowlist**. An array lists the accessible capabilities of a type, and an empty array `[]` means none are accessible. Since Shopware 6.7.16.0, an unset allowlist or a `null` type also means none are accessible. Before 6.7.16.0, it meant all of them. The three server-owned discovery tools remain available, but cannot expose or enable tools denied by the effective allowlist. The `admin` flag on an integration does **not** bypass the allowlist; it only bypasses layer 3 (ACL). A rejected call is a JSON-RPC error with code `-32001` and HTTP status 200. The same code with HTTP 401 means an authentication problem instead.
 
 Which allowlist applies depends on the auth method: integration credentials use the integration allowlist; user access keys and user bearer tokens use the per-user allowlist; admin user accounts (`admin = true`) bypass the allowlist entirely. When an app forwards `sw-app-user-id` alongside integration credentials (e.g., Copilot), Shopware applies the **intersection** of the integration and user allowlists.
 

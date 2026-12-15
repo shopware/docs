@@ -70,7 +70,7 @@ Each module needs a primary color, which will be used on specific accents and lo
 To name a few, it's the color of the main icon of the module, the tag in the global search input and the accent color of the smart bar.
 
 In this example `#ff3d58` is used as a color, which is a soft red.
-Also, each module has its own icon. You can see [here](https://shopware.design/icons/) which icons are available in Shopware 6 by default.
+Also, each module has its own icon. You can see [here](https://developer.shopware.com/resources/meteor-icon-kit/) which icons are available in Shopware 6 by default.
 In our case here, let's say we use the icon `regular-shopping-bag`, which will also be used for the module.
 
 ::: danger

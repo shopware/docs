@@ -7,6 +7,10 @@ nav:
 
 # Extending Webpack
 
+::: warning
+This guide applies to Shopware 6.6 and earlier. Since Shopware 6.7 the Administration is built with Vite, and `build/webpack.config.js` is no longer used. See the [Vite migration guide](../../../../upgrades-migrations/administration/vite.md) for customizing the build.
+:::
+
 ## Overview
 
 The Shopware 6 Administration uses [Webpack](https://webpack.js.org/) as a static module bundler. Normally you don't need to change the Webpack configuration, but if you need to here is how to do it.
