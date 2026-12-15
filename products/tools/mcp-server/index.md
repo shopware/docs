@@ -158,6 +158,8 @@ So partners and developers can add their own tools, resources, and prompts that 
 
 The Shopware MCP Server is currently available as an experimental feature.
 
+It stays experimental as long as the MCP protocol and the libraries it builds on are experimental. We aim to make it stable with Shopware 6.8, but it may stay experimental longer, for example until Shopware 6.9. See [Introduction](./intro.md).
+
 :::info
 Introduced in Shopware 6.7.11.0
 Progressive tool discovery and the removal of the `MCP_SERVER` feature flag in Shopware 6.7.14.0

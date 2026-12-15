@@ -20,7 +20,7 @@ This section covers the MCP server of the Shopware core. To manage Shopware PaaS
 :::
 
 :::info Experimental
-The MCP server is experimental until Shopware 6.8. APIs and tool names may change before the stable release.
+The MCP server is experimental. It stays experimental as long as the MCP protocol and the libraries it builds on are experimental. These are `symfony/mcp-bundle` and the PHP MCP SDK `mcp/sdk`, which both have no stable release yet. We aim to make it stable with Shopware 6.8. If those libraries are still experimental then, the MCP server stays experimental longer, for example until Shopware 6.9. Until then, APIs and tool names may change.
 
 How the MCP server changed per version:
 

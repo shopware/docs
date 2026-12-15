@@ -9,7 +9,7 @@ meta:
 # Configuration
 
 :::info Version requirements
-This page describes Shopware 6.7.18.0. The MCP server is always enabled and stays experimental until Shopware 6.8.0.
+This page describes Shopware 6.7.18.0. The MCP server is always enabled and is experimental, see [Introduction](./intro.md).
 
 For changes between versions, see the [Upgrade notes](./upgrade-notes.md).
 :::

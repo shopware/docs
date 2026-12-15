@@ -409,7 +409,7 @@ A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpTool
 
 If the call leaves an argument out or sets it to `null`, Shopware uses the default of your `__invoke()` parameter, as the tool receives it. Without a default, the argument counts as not set. So `exceptDryRun` skips the privilege for a call without `dryRun` only when the parameter is `bool $dryRun = true`. If Shopware cannot interpret a value (for example, records that are not valid JSON), the call requires every privilege of the instance.
 
-`#[McpToolRequires]` and its arguments are experimental until 6.8.0. For the reasoning behind the conditions, see the [ADR on conditional MCP tool privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
+`#[McpToolRequires]` and its arguments are experimental, like the whole MCP server, see [Introduction](../../../products/tools/mcp-server/intro.md). For the reasoning behind the conditions, see the [ADR on conditional MCP tool privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
 
 Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege]` from `Shopware\Core\Framework\Mcp\Attribute` instead and states the reason:
 

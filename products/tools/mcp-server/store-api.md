@@ -11,7 +11,7 @@ meta:
 Use `/store-api/_mcp` for shopper-side agents. That is an AI client that browses a shop, reads the current context, and works with the same data a storefront would see. This second MCP server sits next to the Admin API MCP server at `/api/_mcp` and faces the sales channel. It runs in a Store API sales-channel context instead of an Admin API session.
 
 :::info Experimental
-The Store API MCP server was added in Shopware 6.7.11.0. Like the Admin API server, it is experimental until Shopware 6.8. Tool names and payloads may still change.
+The Store API MCP server was added in Shopware 6.7.11.0. Like the Admin API server, it is experimental as long as the MCP protocol and the libraries it builds on are, see [Introduction](./intro.md). Tool names and payloads may still change.
 :::
 
 ## Endpoint
