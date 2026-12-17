@@ -74,11 +74,48 @@ Please refer to the docs of your server components in use.
 
 ## MySQL configuration
 
-Shopware sets some MySQL configuration variables on each request to ensure it works in any environment.
-You can disable this behavior if you have correctly configured your MySQL server.
+Shopware initializes MySQL/MariaDB session variables whenever it opens a database connection, including connections to replicas.
+It sets the session time zone to UTC and applies the following settings:
 
-- Make sure that `group_concat_max_len` is by default higher or equal to `320000`
-- Make sure that `sql_mode` doesn't contain `ONLY_FULL_GROUP_BY`
+- Raise `group_concat_max_len` to at least `320000`.
+- Remove `ONLY_FULL_GROUP_BY` from `sql_mode`.
+
+Since Shopware 6.7, `SQL_SET_DEFAULT_SESSION_VARIABLES` has no effect; session initialization is always applied.
+These settings affect the connection's session rather than the global database configuration.
+
+### DAL indexing batch size
+
+::: info
+Available from Shopware 6.7.18.0.
+:::
+
+`SHOPWARE_DAL_INDEXING_BATCH_SIZE` accepts positive integers and defaults to `500`.
+It supplies the default for `shopware.dal.indexing_batch_size`.
+Product and category indexing after DAL writes, including products affected by category moves, uses this batch size for indexing messages and the affected updater read/write batches.
+Core DAL indexers also use this batch size when rebuilding an entire index.
+Custom indexers using `IteratorFactory::createIterator()` still fetch up to 50 IDs unless they pass an explicit limit.
+The setting applies to synchronous and queued indexing.
+
+To use batches of 50 IDs for indexing, set the following in `.env.local`.
+
+```dotenv
+# .env.local
+SHOPWARE_DAL_INDEXING_BATCH_SIZE=50
+```
+
+Larger batches reduce message overhead but can require more memory and make individual synchronous writes take longer.
+Measure throughput, memory use and write latency with a representative catalog and worker configuration before increasing the value.
+Elasticsearch/OpenSearch indexing batch sizes and product-stream search-page limits are configured separately.
+
+During connection setup, Shopware raises the MySQL/MariaDB session's `eq_range_index_dive_limit` to at least the environment variable's value plus one, capped at `4294967295`.
+The default batch size of 500 therefore requires a threshold of at least 501.
+An existing value of zero (unlimited) or a higher threshold is preserved.
+
+This variable controls when the optimizer uses index dives to estimate equality ranges, such as values in an `IN (...)` condition; it does not limit the number of rows a query can process.
+The threshold must exceed the number of equality ranges to permit index dives for that batch.
+
+Use the environment variable to keep DAL batching and database session tuning aligned.
+Overriding only `shopware.dal.indexing_batch_size` in YAML changes the DAL batches without changing the connection's threshold.
 
 ## SQL is faster than DAL
 
