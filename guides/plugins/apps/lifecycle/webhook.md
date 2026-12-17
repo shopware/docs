@@ -145,3 +145,16 @@ By default, this option is set to `false` and the webhook will be called for eve
 This option is only checked for instances of `HookableEntityWrittenEvent`. For other events, the option is ignored.
 
 If this option is enabled the payload of your webhook will also be filtered to only contain entries that have live version id.
+
+## Testing webhooks locally
+
+During development, your webhook endpoint must be reachable over HTTPS from the Shopware instance.
+
+* **Inspect payloads without a server**: Use a temporary webhook inspection URL such as [Hookdeck Inspect](https://inspect.hookdeck.com/webhooks/shopware) or [Webhook.site](https://webhook.site) to capture incoming requests, check headers (`shopware-shop-signature`, `sw-version`), and view JSON payloads.
+* **Forward webhooks to localhost**: Use a tunneling tool such as [ngrok](https://ngrok.com/) (`ngrok http 8000`) or the [Hookdeck CLI](https://hookdeck.com/docs/cli) to route webhooks to your local app server:
+
+```bash
+hookdeck listen 8000 shopware --path /event/product-changed
+```
+
+Copy the `Requests to` HTTPS URL printed by the CLI and use it as your webhook URL in `manifest.xml`.
