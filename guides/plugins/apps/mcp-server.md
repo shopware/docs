@@ -43,11 +43,11 @@ All three capability types (tools, prompts, resources) follow the same lifecycle
 | Persisted on install | `app_feature` (`mcp_tool`) | `app_feature` (`mcp_prompt`) | `app_feature` (`mcp_resource`) |
 | Loaded at runtime    | `AppMcpToolLoader`         | `AppMcpPromptLoader`         | `AppMcpResourceLoader`         |
 
-Shopware executes capabilities through an HMAC-signed POST for external URLs or a Symfony subrequest for internal paths; see [URL modes: external vs internal](#url-modes-external-vs-internal).
+For an external URL, Shopware sends an HMAC-signed POST. For an internal path, it runs a Symfony subrequest. See [URL modes: external vs internal](#url-modes-external-vs-internal).
 
 ## Naming convention
 
-Names declared in `mcp.xml` are automatically prefixed with the app name when the capability is loaded into the MCP registry:
+When Shopware loads a capability into the MCP registry, it puts the app name in front of the name you declared in `mcp.xml`:
 
 ```text
 app name: "my-erp"
@@ -55,20 +55,22 @@ declared name: "sync-orders"
 → final tool name: "my-erp-sync-orders"
 ```
 
-Names must only contain `a-zA-Z0-9_-` (no dots). The final name is `<app name>-<declared name>`, so Shopware only warns and skips the capability when the app's technical name is `shopware` or starts with `shopware-`.
+Names may only contain `a-zA-Z0-9_-` (no dots). The final name is `<app name>-<declared name>`. So if the app's technical name is `shopware` or starts with `shopware-`, Shopware skips the capability and only logs a warning.
 
 ## Tool groups and discovery
 
-Shopware automatically groups all tools from an active app into a toolset named after the app's technical name. No additional field in `mcp.xml` is required. An MCP client can find the tools with `shopware-tool-search` or enable the complete app toolset with `shopware-toolset-enable`. The toolset title is generated from the app name by replacing hyphens with spaces and capitalizing the first letter, so an app named `my-integration` produces the title "My integration tools".
+Shopware puts all tools of an active app into one toolset, named after the app's technical name. You don't need an extra field in `mcp.xml` for this. An MCP client can find the tools with `shopware-tool-search`, or enable the whole app toolset with `shopware-toolset-enable`.
 
-When an app is installed, updated, activated, deactivated, or deleted, Shopware queues the relevant `notifications/*/list_changed` message for the MCP sessions on the Admin API endpoint (`/api/_mcp`), and only for the capability types the app actually declares. Since Shopware 6.7.16.0, this reaches every session, whichever server it is connected to. Before, only sessions on the server that processed the app change were notified. Clients can then refresh their tools, prompts, or resources.
+Shopware builds the toolset title from the app name. It replaces hyphens with spaces and capitalizes the first letter. For example, an app named `my-integration` gets the title "My integration tools".
+
+Clients learn about app changes so they can refresh their tools, prompts, or resources. When you install, update, activate, deactivate, or delete an app, Shopware queues a `notifications/*/list_changed` message for the MCP sessions on the Admin API endpoint (`/api/_mcp`). It does so only for the capability types the app declares. Since Shopware 6.7.16.0, the message reaches every session, whichever server it is connected to. Before, only sessions on the server that handled the app change were notified.
 
 :::info How notifications reach the client
-On the session-based handshake revisions, notifications are queued into the MCP session rather than pushed. Since Shopware 6.7.16.0, a session detects an app change on its next request, and the client receives the notification with a later response. A client that sends no further request sees nothing. Queuing also requires a configured session store — see [Session store](../../../products/tools/mcp-server/configuration.md#session-store).
+On the session-based handshake revisions, Shopware queues notifications in the MCP session instead of pushing them. Since Shopware 6.7.16.0, a session detects an app change on its next request. The client then gets the notification with a later response. A client that sends no further request sees nothing. Queuing also needs a configured session store. See [Session store](../../../products/tools/mcp-server/configuration.md#session-store).
 
-Since 6.7.17.0, clients on the stateless 2026-07-28 revision receive the change through `subscriptions/listen` within about a second, if the shop serves that revision. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
+Since 6.7.17.0, clients on the stateless 2026-07-28 revision get the change through `subscriptions/listen` within about a second, if the shop serves that revision. Since 6.7.18.0, the Admin API endpoint serves it by default. See [Protocol revisions](../../../products/tools/mcp-server/configuration.md#protocol-revisions).
 
-Since 6.7.17.0, an edit of an MCP allowlist and a change of a user's `admin` flag emit these notifications as well. Plugins and Symfony bundles register their capabilities at container build time, so their changes are not announced to running sessions.
+Since 6.7.17.0, Shopware also sends these notifications when someone edits an MCP allowlist or changes a user's `admin` flag. Running sessions are not told about changes in plugins and Symfony bundles, because those register their capabilities at container build time.
 :::
 
 ## `mcp.xml` structure
@@ -114,7 +116,7 @@ Place `Resources/mcp.xml` in your app bundle:
 </mcp>
 ```
 
-If `<description>` is missing, Shopware uses the label, then the capability name. AI clients use the description to choose a tool.
+AI clients use the description to choose a tool. If `<description>` is missing, Shopware uses the label, and if that is missing too, the capability name.
 
 ### Input schema properties
 
@@ -127,29 +129,71 @@ Each `<property>` maps to a JSON Schema property in the tool's `inputSchema`:
 | `description` | no       | Description shown to the AI client                                                                |
 | `required`    | no       | Whether the parameter is required (default: `false`)                                              |
 
+### Tool annotations
+
+Since Shopware 6.7.18.0, `<mcp-tool>` takes two optional attributes. Shopware sends them as the [tool annotations](../../../products/tools/mcp-server/tools-reference.md#tool-annotations) of the MCP specification. MCP clients use them to decide when to ask the user before a call:
+
+| Attribute     | Annotation        | Description                                                                                                                    |
+| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `read-only`   | `readOnlyHint`    | `true` when the tool never changes data, so clients can call it without asking the user                                        |
+| `destructive` | `destructiveHint` | `true` when the tool can remove or overwrite existing data, `false` when it only adds data. Only meaningful when not read-only |
+
+If you leave an attribute out, Shopware sends no hint for it. Clients then assume the tool may change data and is destructive. If you leave out both, the tool has no annotations. The `mcp-1.0.xsd` schema declares both as optional booleans:
+
+```xml
+<xs:attribute name="read-only" type="xs:boolean" use="optional"/>
+<xs:attribute name="destructive" type="xs:boolean" use="optional"/>
+```
+
+A read-only tool:
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+If the attributes contradict each other or the privileges, the app fails to install or update. The error `Contradicting MCP tool annotations in mcp.xml` names the tool. These combinations contradict:
+
+- `read-only="true"` together with `destructive="true"`
+- `read-only="true"` on a tool whose `<required-privileges>` contain a privilege that does not end in `:read`
+
+`read-only="true" destructive="false"` is valid.
+
 ### Required privileges
 
-List the ACL privileges your tool needs with `<required-privileges>`. The admin UI uses this list to warn operators when an integration's role is missing privileges a tool expects.
+List the ACL privileges your tool needs with `<required-privileges>`. Since Shopware 6.7.18.0, Shopware checks them on the Admin API endpoint for every call, before it calls your tool. If the caller's ACL role lacks one of them:
 
-Every privilege in `<required-privileges>` must also be declared in the `<permissions>` of your manifest, because the tool runs with the app's integration role. Otherwise, the app fails to install or update, and the error names the tool and the missing privilege. Starting with Shopware 6.7.16.0, this also applies to apps without a `<permissions>` block. Before, those apps skipped the check.
+- The call fails with the code `missing_privilege`.
+- `details.privileges` lists the missing privileges.
+- Shopware does not call your webhook or app script.
 
-How strictly these privileges are enforced depends on the URL mode:
+The Administration also uses the list. It warns operators when an integration's role is missing privileges that a tool expects.
 
-- **External URL** (`https://...`): informational only. Shopware does not check these privileges before calling your webhook. Your app must enforce them on its own side - for example, by validating `source.shopId` against what that shop is permitted to do in your backend.
-- **Internal path** (`/...`): enforced by Shopware. The call is dispatched as a Symfony subrequest via the normal Admin API stack, so the integration's ACL role is checked just as with any other API call. Declare the privileges accurately so the Admin UI can warn operators about gaps.
+The tool runs with the app's integration role. So you must also declare every privilege of `<required-privileges>` in the `<permissions>` of your manifest. Otherwise, the app fails to install or update, and the error names the tool and the missing privilege. Starting with Shopware 6.7.16.0, this also applies to apps without a `<permissions>` block. Before, those apps skipped the check.
+
+The check applies to both URL modes:
+
+- **External URL** (`https://...`): Shopware checks the privileges before it calls your webhook. Before 6.7.18.0, the list was for information only for external URLs, and Shopware called the webhook without checking it. If your backend controls access in other ways, keep doing so. For example, it may check `source.shopId` against what that shop is allowed to do.
+- **Internal path** (`/...`): Shopware checks the privileges before the call, too. It then runs the call as a Symfony subrequest through the normal Admin API stack. So the ACL role is checked again, as with any other API call.
+
+Declare exactly the privileges the tool needs. Since 6.7.18.0, an integration whose role lacks one of them can no longer call the tool. This holds even if the tool does not use that privilege in every call.
 
 ## URL modes: external vs internal
 
 The `url` attribute supports two modes:
 
 - **External URL** (`https://...`): Shopware sends an HMAC-signed POST to your remote endpoint. This is the default for SaaS integrations and any app hosted outside Shopware.
-- **Internal path** (`/...`): Shopware dispatches the call as a Symfony subrequest. This lets an app use [app scripts](./app-scripts/) to serve capability logic without running an external server. Example: `url="/api/script/mcp-greet"`.
+- **Internal path** (`/...`): Shopware runs the call as a Symfony subrequest. Your app can then serve the capability with [app scripts](./app-scripts/), without running an external server. Example: `url="/api/script/mcp-greet"`.
 
 ::: warning
-An app without a `<setup>` section in `manifest.xml` has no secret. Shopware then skips that app's prompts, resources, and external tools, and writes no log entry. Internal-path tools do not need a secret.
+An app without a `<setup>` section in `manifest.xml` has no secret. Shopware then skips that app's prompts, resources, and external tools, and writes no log entry. Internal-path tools don't need a secret.
 :::
 
-Use the internal-path mode when your tool is a thin wrapper around data that Shopware already has. Use external URLs when you need to call out to an ERP, PIM, or any system that Shopware cannot reach directly.
+Use an internal path when your tool is a thin wrapper around data that Shopware already has. Use an external URL when you need to call an ERP, PIM, or any other system that Shopware can't reach directly.
 
 ### Internal-path example: app script
 
@@ -165,7 +209,7 @@ Point the tool at an [app script endpoint](./app-scripts/add-api-endpoint.md):
 </mcp-tool>
 ```
 
-In `Resources/scripts/api-mcp-greet/greet.twig`, access the call's `arguments` directly through `hook.request`:
+In `Resources/scripts/api-mcp-greet/greet.twig`, read the call's `arguments` directly from `hook.request`:
 
 ```twig
 {% block response %}
@@ -181,11 +225,11 @@ In `Resources/scripts/api-mcp-greet/greet.twig`, access the call's `arguments` d
 {% endblock %}
 ```
 
-`hook.request` exposes the parsed POST body. Arguments live under `hook.request.arguments`. Internal calls inherit the parent request's authentication context and do not use webhook HMAC signatures. You only need to return the JSON envelope.
+`hook.request` holds the parsed POST body, and the arguments are in `hook.request.arguments`. Internal calls use the authentication context of the parent request, not webhook HMAC signatures. You only need to return the JSON envelope.
 
 ## Webhook protocol
 
-When the AI client calls a capability with an external URL, Shopware sends an HTTP POST to the URL declared in `mcp.xml`:
+When the AI client calls a capability with an external URL, Shopware sends an HTTP POST to the URL in `mcp.xml`:
 
 **Request body:**
 
@@ -212,9 +256,9 @@ When the AI client calls a capability with an external URL, Shopware sends an HT
 | `source.shopId`     | Unique shop identifier. Use this for multi-tenant app backends                         |
 | `source.appVersion` | Installed app version for external tools; `"0.0.0"` for external prompts and resources |
 
-For external webhooks, use `source.appVersion` when tool handling depends on the installed app version; prompts and resources receive the placeholder `"0.0.0"`.
+In external webhooks, use `source.appVersion` when tool handling depends on the installed app version. Prompts and resources get the placeholder `"0.0.0"`.
 
-For prompts, the request body uses `tool` for the prompt name and includes an empty `arguments` array:
+For prompts, `tool` in the request body holds the prompt name, and `arguments` is an empty array:
 
 ```json
 {
@@ -228,7 +272,7 @@ For prompts, the request body uses `tool` for the prompt name and includes an em
 }
 ```
 
-The response must be a JSON array of message objects, each with a `user` or `assistant` role and `content`:
+Return a JSON array of message objects. Each has a `user` or `assistant` role and `content`:
 
 ```json
 [
@@ -239,9 +283,9 @@ The response must be a JSON array of message objects, each with a `user` or `ass
 ]
 ```
 
-Since Shopware 6.7.17.0, Shopware decodes the array into prompt messages with a `user` or `assistant` role. In 6.7.16.0 and earlier, Shopware passes the response to the MCP SDK as a plain string, and the client receives "Error while handling prompt".
+Since Shopware 6.7.17.0, Shopware turns the array into prompt messages with a `user` or `assistant` role. In 6.7.16.0 and earlier, Shopware passes the response to the MCP SDK as a plain string, and the client gets "Error while handling prompt".
 
-For resources, the request body uses `tool` for the resource name and includes the resource URI in `arguments`:
+For resources, `tool` in the request body holds the resource name, and `arguments` holds the resource URI:
 
 ```json
 {
@@ -257,7 +301,7 @@ For resources, the request body uses `tool` for the resource name and includes t
 }
 ```
 
-The response must be a JSON object with a `text` string:
+Return a JSON object with a `text` string:
 
 ```json
 {"mimeType": "application/json", "text": "{\"connected\": true}"}
@@ -269,13 +313,25 @@ For binary content, return a `blob` string with base64-encoded data instead of `
 {"mimeType": "image/png", "blob": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="}
 ```
 
-A `uri` field in the response is optional and ignored. Shopware always uses the URI declared in `mcp.xml`. A non-empty `mimeType` in the response takes precedence over the `mime-type` in `mcp.xml`. Since Shopware 6.7.17.0, a plain-text response is no longer accepted. Wrap the content in a JSON object.
+A few more rules for the resource response:
 
-Since 6.7.17.0, invalid JSON, malformed messages or resource contents, and a `{"success": false, "error": "..."}` response produce an MCP error for the client. The error carries your `error` message, or a message that names the prompt or resource and what is wrong with the response.
+- A `uri` field is optional, and Shopware ignores it. It always uses the URI declared in `mcp.xml`.
+- A non-empty `mimeType` wins over the `mime-type` in `mcp.xml`.
+- Since Shopware 6.7.17.0, Shopware no longer accepts a plain-text response. Wrap the content in a JSON object.
+
+Since 6.7.17.0, the client gets an MCP error for any of these responses:
+
+- Invalid JSON
+- Malformed messages or resource contents
+- `{"success": false, "error": "..."}`
+
+The error carries your `error` message. Otherwise, it names the prompt or resource and what is wrong with the response.
+
+Since 6.7.18.0, an HTTP status outside 2xx, an empty body, or an unreachable endpoint fails with the generic messages in [Returning a response](#returning-a-response). This also applies to an internal path.
 
 ## Verifying the signature
 
-Every external webhook request is signed with HMAC-SHA256 using the shop-specific secret exchanged during app registration. Always verify the `shopware-shop-signature` header before processing the request:
+Shopware signs every external webhook request with HMAC-SHA256. It uses the shop-specific secret exchanged during app registration. Always check the `shopware-shop-signature` header before you process the request:
 
 ```javascript
 // Node.js example
@@ -308,33 +364,79 @@ app.post('/mcp/sync-orders', (req, res) => {
 
 ## Returning a response
 
-Return JSON as the tool result body. When the call succeeds, Shopware forwards that body to the AI client:
+Return JSON as the tool result body. When the call succeeds, Shopware passes that body on to the AI client:
 
 ```json
 {"success": true, "data": {"synced": 42, "errors": 0}}
 ```
 
-For consistency with core tools, follow the `{"success": bool, "data": ..., "_meta": ...}` / `{"success": false, "error": "..."}` convention. If an external response decodes to an array without a `success` key, Shopware logs a warning; it does not reject the response solely for that omission.
+To match core tools, follow the `{"success": bool, "data": ..., "_meta": ...}` / `{"success": false, "error": "..."}` convention. If an external response decodes to an array without a `success` key, Shopware logs a warning. It does not reject the response just because the key is missing.
 
-On a timeout, connection error, or HTTP 4xx or 5xx, Shopware does not forward the app's body. The client receives `{"success": false, "error": "App capability \"…\" execution failed: …"}`, including the exception message. For an internal path, Shopware returns the response body whatever the HTTP status. An empty body becomes `{"success": false, "error": "Empty response"}`.
+To report a failure with your own message, return the failure envelope. Any HTTP status works:
 
-Starting with Shopware 6.7.16.0, Shopware reads a body with a boolean `success` as a tool result. A top-level `code`, or `error` as an object with `message` and `code`, becomes `structuredContent.error.code`. Other top-level keys become metadata. Any other body is passed on as text only.
+```json
+{"success": false, "error": "Order 10042 is locked in the ERP.", "code": "erp_locked"}
+```
 
-Since Shopware 6.7.17.0, the client gets the result in the format of its protocol revision. Clients on 2025-06-18 and later get your `data` as plain JSON in the text block and as `structuredContent`, with `isError` for a failed call. Clients on older revisions get your body as the text block. In 6.7.16.x, every client got your body as the text block. The envelope stays the response format of app tools. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format).
+Since Shopware 6.7.18.0, every other failure is a failed tool call with `isError: true` and the code `app_error`, in both URL modes. The message is generic. It doesn't contain your response body or an exception message. Shopware logs the details:
 
-Since 6.7.17.0, a result in the envelope that is larger than about 100 KB of data is stored and sent as a link, like the results of core tools. Before, app tool results were never offloaded. See [Large tool results](../../../products/tools/mcp-server/tools-reference.md#large-tool-results).
+| Situation                                                       | Message to the client                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| HTTP status outside 2xx, body is not a failure envelope         | `App capability "<name>" failed with HTTP status <status>.`                            |
+| 2xx with an empty or whitespace-only body                       | `App capability "<name>" returned an empty response.`                                  |
+| Timeout or connection error of an external URL                  | `App capability "<name>" could not be reached.`                                        |
+| Exception during an internal-path call                          | `App capability "<name>" internal execution failed.`                                   |
 
-**Timeout:** App webhook calls time out after `shopware.mcp.app_tool_timeout` seconds (default: 10). Keep responses fast or use async patterns with status polling.
+Before 6.7.18.0, it worked like this:
+
+- The client got `{"success": false, "error": "App capability \"…\" execution failed: …"}` with the exception message.
+- An internal path returned the response body, whatever the HTTP status.
+- An empty body became `{"success": false, "error": "Empty response"}`.
+
+Starting with Shopware 6.7.16.0, Shopware reads a body with a boolean `success` as a tool result:
+
+- A top-level `code`, or `error` as an object with `message` and `code`, becomes `structuredContent.error.code`.
+- Other top-level keys become metadata.
+
+Shopware passes any other body on as text only.
+
+Since 6.7.18.0, a failure envelope can also point to where the problem is, like the errors of core tools. Shopware copies these fields into `structuredContent.error`:
+
+- `pointer`: a JSON pointer to the field, for example `/since`
+- `recordIndex`: an integer
+- `details`: an object
+
+```json
+{
+  "success": false,
+  "error": "record 0, /since: The date is in the future.",
+  "code": "validation_failed",
+  "pointer": "/since",
+  "recordIndex": 0,
+  "details": {"latestAllowed": "2026-12-10"}
+}
+```
+
+Since Shopware 6.7.17.0, the client gets the result in the format of its protocol revision:
+
+- Clients on 2025-06-18 and later get your `data` as plain JSON in the text block and as `structuredContent`. A failed call has `isError`.
+- Clients on older revisions get your body as the text block.
+
+In 6.7.16.x, every client got your body as the text block. App tools still respond with the envelope. See [Response format](../../../products/tools/mcp-server/tools-reference.md#response-format).
+
+Since 6.7.17.0, if the envelope holds more than about 100 KB of data, Shopware stores the result and sends a link, as it does for core tools. Before, app tool results were never offloaded. See [Large tool results](../../../products/tools/mcp-server/tools-reference.md#large-tool-results).
+
+**Timeout:** App webhook calls time out after `shopware.mcp.app_tool_timeout` seconds (default: 10). Keep responses fast, or use async patterns with status polling.
 
 ## Locale resolution
 
-Labels and descriptions in `mcp.xml` support translations via `lang` attributes. Shopware serves the translation for the system default language. If that language is missing, it uses `en-GB`, or the first translation you declared.
+You can translate labels and descriptions in `mcp.xml` with `lang` attributes. Shopware serves the translation for the system default language. If that one is missing, it uses `en-GB`, or else the first translation you declared.
 
-MCP clients such as Claude Desktop or Cursor show the capability title instead of the technical name. App tools and prompts forward their stored label as the title; app resources do not currently set a title.
+MCP clients like Claude Desktop or Cursor show the capability title instead of the technical name. App tools and prompts send their stored label as the title. App resources don't set a title yet.
 
 ## Installing the app
 
-Apps are installed through the standard Shopware app lifecycle (**Settings → Extensions → My Apps**, or via the **Shopware CLI**). After installation and activation, eligible MCP capabilities are loaded automatically into the server catalogue. Tools are initially deferred until the client discovers them or enables the app's toolset.
+Install the app through the standard Shopware app lifecycle: **Settings → Extensions → My Apps**, or the **Shopware CLI**. After you install and activate it, Shopware loads its eligible MCP capabilities into the server catalogue. Tools start out deferred. They become available once the client discovers them or enables the app's toolset.
 
 Verify with:
 
@@ -342,9 +444,9 @@ Verify with:
 bin/console debug:mcp
 ```
 
-The list covers tools only, and the Handler column shows `(app-provided)` for app tools. `bin/console debug:mcp <name>` shows one capability, including its handler, for a tool, prompt, or resource. To see what a specific integration can reach (respecting its per-integration allowlist), pass `--integration=SWIA...` with the integration's access key.
+The list shows tools only. The Handler column shows `(app-provided)` for app tools. `bin/console debug:mcp <name>` shows one tool, prompt, or resource, including its handler. To see what a specific integration can reach under its own allowlist, pass `--integration=SWIA...` with the integration's access key.
 
-Starting with Shopware 6.7.16.0, integrations and non-admin users can only call your tools after they are selected in their MCP allowlist. Tell operators which tools to select, see [Allowlist per user or integration](../../../products/tools/mcp-server/configuration.md#per-principal-allowlist).
+Starting with Shopware 6.7.16.0, integrations and non-admin users can only call your tools once the tools are selected in their MCP allowlist. Tell operators which tools to select. See [Allowlist per user or integration](../../../products/tools/mcp-server/configuration.md#per-principal-allowlist).
 
 ## Further reading
 

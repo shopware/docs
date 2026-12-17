@@ -10,9 +10,9 @@ meta:
 
 ## What is MCP?
 
-The Model Context Protocol (MCP) is a standardized interface that allows AI agents to interact with Shopware.
+The Model Context Protocol (MCP) is a standard interface that lets AI agents work with Shopware.
 
-Instead of building custom integrations for every AI platform, Shopware exposes its capabilities through an MCP server that any MCP-compatible client, including Claude, Cursor, Codex, ChatGPT, Shopware Copilot, and other AI assistants, can consume.
+You don't need a custom integration for every AI platform. Shopware offers its features through one MCP server, and any MCP-compatible client can use it. Examples are Claude, Cursor, Codex, ChatGPT, Shopware Copilot, and other AI assistants.
 
 At a high level:
 
@@ -28,13 +28,13 @@ AI Client (Claude, Cursor, Codex, Copilot, ...)
 
 ```
 
-The MCP server acts as a universal translation layer between AI agents and Shopware. It exposes tools, resources, and prompts that help agents understand what they can do and how to safely interact with a Shopware instance.
+The MCP server translates between AI agents and Shopware. It offers tools, resources, and prompts. These tell agents what they can do and how to work safely with a Shopware instance.
 
 ## Why does Shopware provide MCP?
 
-AI agents are becoming a new way to interact with software. Instead of navigating user interfaces or integrating directly with APIs, users can delegate tasks to agents using natural language.
+AI agents are becoming a new way to use software. Users no longer have to click through user interfaces or call APIs directly. They can hand tasks to an agent in natural language.
 
-MCP allows Shopware to expose its capabilities in a way that AI agents can understand while maintaining security, permissions, and operational control.
+With MCP, Shopware describes its features in a way AI agents understand. Security, permissions, and operational control stay in place.
 
 With MCP, agents can:
 
@@ -48,49 +48,49 @@ With MCP, agents can:
 
 ## What does the Shopware MCP Server provide?
 
-The Shopware MCP Server exposes three types of capabilities that AI agents can discover and use:
+The Shopware MCP Server offers three types of capabilities that AI agents can find and use:
 
-| Capability    | Purpose                                                                                                       | Examples                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tools**     | Allow agents to perform actions and operations within Shopware                                                | Product search, entity retrieval, entity creation and updates, order state changes, media uploads, system configuration updates, checkout-related operations |
-| **Resources** | Provide structured reference information that helps agents understand the Shopware environment and data model | Entity definitions, sales channels, currencies, languages, state machines, business events, extensions                                                       |
-| **Prompts**   | Provide domain-specific guidance and context for AI agents                                                    | Shopware context, query patterns, data model guidance, best practices                                                                                        |
+| Capability    | Purpose                                                                                                       | Examples                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tools**     | Allow agents to perform actions and operations within Shopware                                                | Product search, entity retrieval, entity creation and updates, bulk writes, state transitions of orders, payments, and deliveries, media uploads, system configuration updates, checkout-related operations |
+| **Resources** | Provide structured reference information that helps agents understand the Shopware environment and data model | Entity definitions, sales channels, currencies, languages, state machines, business events, extensions                                                                                                      |
+| **Prompts**   | Provide domain-specific guidance and context for AI agents                                                    | Shopware context, query patterns, data model guidance, best practices                                                                                                                                       |
 
 :::info
 
-- Write operations support **dry-run execution**, allowing agents to validate actions before committing changes.
-- Available capabilities depend on the configured integration, allowlist, and permissions.
-- Together, tools, resources, and prompts help AI agents understand Shopware and perform tasks safely and efficiently.
+- Write operations support **dry-run execution**. Agents can check an action before they save the changes.
+- Which capabilities are available depends on the configured integration, allowlist, and permissions.
+- Together, tools, resources, and prompts help AI agents understand Shopware and do tasks safely and efficiently.
 
 :::
 
 ## Security and control
 
-Shopware MCP is designed with security and governance in mind.
+Shopware MCP is built with security and governance in mind.
 
 ### Access control
 
-Every MCP request is validated against Shopware permissions.
+Shopware checks every MCP request against Shopware permissions.
 
-- ACL checks are enforced on every call
+- ACL checks run on every call. Since Shopware 6.7.18.0, Shopware also checks the privileges a tool declares before the tool runs
 - Agents only see the capabilities they are allowed to use
 - Permissions are separated from capability visibility
 
 ### Allowlists
 
-Administrators can define exactly which tools, resources, and prompts an agent may access.
-This enables persona-specific integrations, for example:
+Administrators can set exactly which tools, resources, and prompts an agent may use.
+So you can build an integration for each persona, for example:
 
 - Buyer agent
 - Merchant assistant
 - Reporting bot
 - Developer assistant
 
-Each agent receives only the capabilities required for its job.
+Each agent gets only the capabilities it needs for its job.
 
 ### Safe write operations
 
-Write tools support dry-run execution by default, allowing agents to preview changes before committing them.
+Write tools support dry-run execution by default. Agents can preview changes before they save them.
 
 ## Common use cases
 
@@ -107,7 +107,7 @@ Potential capabilities:
 
 ### Merchant
 
-Enable AI assistants that help manage and operate a Shopware store.
+Build AI assistants that help you manage and run a Shopware store.
 
 Examples:
 
@@ -134,16 +134,16 @@ Developers can also extend MCP using plugins, bundles, apps, and custom integrat
 
 ## Extending MCP
 
-The Shopware MCP Server can be extended to expose custom capabilities.
+You can extend the Shopware MCP Server with your own capabilities.
 
-Supported extension paths include:
+You can extend it with:
 
 - Plugins
 - Symfony bundles
 - Apps using webhooks
 - Apps using scripts
 
-This allows partners and developers to expose custom tools, resources, and prompts tailored to their business requirements.
+So partners and developers can add their own tools, resources, and prompts that fit their business needs.
 
 ## MCP ecosystem
 
@@ -152,10 +152,13 @@ This allows partners and developers to expose custom tools, resources, and promp
 | [`shopware/shopware`](https://github.com/shopware/shopware)                | Core MCP server implementation                                          |
 | [`SwagMcpDevTools`](https://github.com/shopware/SwagMcpDevTools)           | Development and debugging tools (log search, log stream, notifications) |
 | [`SwagMcpMerchantTools`](https://github.com/shopware/SwagMcpMerchantTools) | Merchant-focused workflows and tools                                    |
+| [`sw-paas` CLI MCP server](../../paas/shopware/fundamentals/mcp.md)        | Manage Shopware PaaS Native resources from an AI client                 |
 
 ## Status
 
 The Shopware MCP Server is currently available as an experimental feature.
+
+It stays experimental as long as the MCP protocol and the libraries it builds on are experimental. We aim to make it stable with Shopware 6.8, but it may stay experimental longer, for example until Shopware 6.9. See [Introduction](./intro.md).
 
 :::info
 Introduced in Shopware 6.7.11.0
@@ -163,18 +166,19 @@ Progressive tool discovery and the removal of the `MCP_SERVER` feature flag in S
 Connect-time toolset selection and `symfony/mcp-bundle` 0.13 in Shopware 6.7.15.0
 Explicit MCP allowlists for integrations and non-admin users, `structuredContent` in tool results, and `symfony/mcp-bundle` 0.14 in Shopware 6.7.16.0
 OAuth login for MCP clients, tool results in the format of the negotiated protocol revision, the optional stateless 2026-07-28 revision, tool annotations, and `symfony/mcp-bundle` 0.15 in Shopware 6.7.17.0
+The stateless 2026-07-28 revision by default, enforced tool privileges, error codes with field pointers, and the bulk write, state transition, and feedback tools in Shopware 6.7.18.0
 Based on the MCP specification
 Available through the `/api/_mcp` and `/store-api/_mcp` endpoints
 :::
 
-As the feature evolves, APIs, capabilities, and extension points may change based on community and partner feedback.
+The feature is still evolving. APIs, capabilities, and extension points may change based on community and partner feedback. The [Upgrade notes](./upgrade-notes.md) list what changed in each version and what to check after an update.
 
 ## Summary
 
-The Shopware MCP Server provides a standardized and secure way for AI agents to interact with Shopware.
-By exposing tools, resources, and prompts through MCP, Shopware enables developers, merchants, and AI systems to build powerful commerce experiences without relying on custom integrations.
-Whether you want to build a buyer agent, create a merchant assistant, or extend Shopware with custom AI capabilities, MCP provides the foundation for Agentic Commerce.
+The Shopware MCP Server gives AI agents a standard and secure way to work with Shopware.
+It offers tools, resources, and prompts through MCP. Developers, merchants, and AI systems can use them to build strong commerce experiences without custom integrations.
+You might want to build a buyer agent, create a merchant assistant, or extend Shopware with your own AI capabilities. In each case, MCP is the foundation for Agentic Commerce.
 
 ## Next steps
 
-Now that you understand about MCP, continue with the technical documentation to learn how to set up, configure, and extend the [Shopware MCP Server](../mcp-server/intro.md)
+Now that you know what MCP is, read the technical documentation to set up, configure, and extend the [Shopware MCP Server](../mcp-server/intro.md)

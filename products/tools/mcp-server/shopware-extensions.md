@@ -8,13 +8,13 @@ meta:
 
 # Shopware MCP Extensions
 
-Shopware ships several MCP-related projects beyond the core platform. This page covers what each one does, who it is for, and how to get it.
+Besides the core platform, Shopware ships several MCP-related projects. This page explains what each one does, who it is for, and how to get it.
 
 ## Shopware Copilot
 
-Shopware Copilot is the AI assistant embedded directly in the Shopware Administration. It is the primary consumer of the MCP server; merchants can ask questions, get recommendations, and perform store management tasks through a conversational interface without leaving Admin.
+Shopware Copilot is the AI assistant built into the Shopware Administration. It is the main user of the MCP server. Merchants chat with it to ask questions, get recommendations, and manage their store, without leaving Admin.
 
-Copilot connects to the shop's `/api/_mcp` endpoint under the hood. No extra configuration is needed to use Copilot: once the MCP server is enabled, Copilot automatically has access to the registered tools and can use them on behalf of the merchant.
+Behind the scenes, Copilot connects to the shop's `/api/_mcp` endpoint. You don't need any extra configuration to use Copilot. Once the MCP server is enabled, Copilot automatically has access to the registered tools and can use them on behalf of the merchant.
 
 ## SwagMcpMerchantTools
 
@@ -22,7 +22,7 @@ Copilot connects to the shop's `/api/_mcp` endpoint under the hood. No extra con
 **Distribution:** Composer (`composer require swag/mcp-merchant-tools`)\
 **Tool prefix:** `merchant-*`
 
-A Shopware plugin that extends the MCP server with merchant-focused workflow tools. Where core tools are DAL primitives (search, read, upsert, delete), these are high-level workflows with human-readable parameters built for merchant operators.
+A Shopware plugin that adds merchant-focused workflow tools to the MCP server. Core tools are DAL primitives (search, read, upsert, delete). These tools are high-level workflows for merchant operators, with parameters people can read.
 
 :::warning Experimental
 `SwagMcpMerchantTools` is an experimental proof of concept with no backward-compatibility guarantee. It may be removed at any time, likely in favor of [Shopware Copilot](#shopware-copilot).
@@ -50,10 +50,14 @@ All writing tools default to `dryRun=true`.
 **Distribution:** Composer (`composer require swag/mcp-dev-tools`)\
 **Tool prefix:** `swag-dev-tools-*`
 
-A Symfony bundle (not a plugin) that adds developer diagnostic tools to the MCP server. It targets environments where host-side tools cannot reach the Shopware instance directly, such as SaaS environments, staging servers, and on-premises deployments.
+A Symfony bundle (not a plugin) that adds developer diagnostic tools to the MCP server. Use it where tools on your host cannot reach the Shopware instance directly, for example:
+
+- SaaS environments
+- Staging servers
+- On-premises deployments
 
 :::warning Experimental
-`SwagMcpDevTools` is an experimental proof of concept with no backward-compatibility guarantee and may be removed at any time.
+`SwagMcpDevTools` is an experimental proof of concept with no backward-compatibility guarantee. It may be removed at any time.
 :::
 
 ### Diagnostic tools
@@ -63,18 +67,22 @@ A Symfony bundle (not a plugin) that adds developer diagnostic tools to the MCP 
 | `swag-dev-tools-log-stream` | Read recent Monolog entries from disk, filtered by level and timestamp           |
 | `swag-dev-tools-log-search` | Search log files for substring matches, with optional level and filename filters |
 
-Access is read-only and controlled by MCP authentication and the per-integration allowlist. Sensitive fields (passwords, tokens, auth headers) are automatically redacted; values longer than 300 characters are truncated.
+Access is read-only. MCP authentication and the per-integration allowlist control it. The tools hide sensitive fields (passwords, tokens, auth headers) automatically. They cut values longer than 300 characters.
 
-Install via one line in `config/bundles.php` after requiring the package, which is simpler than plugin lifecycle management.
+To install, require the package and add one line to `config/bundles.php`. This is simpler than managing a plugin lifecycle.
 
 ## ai-coding-tools
 
 **Repository:** [`shopwareLabs/ai-coding-tools`](https://github.com/shopwareLabs/ai-coding-tools)\
 **Distribution:** Claude Code plugin marketplace (community project, MIT-licensed, experimental)
 
-A separate project for **developer-facing** local MCP tools: code generation, testing, linting, cache clearing, and deployment operations. This is distinct from the shop's `/api/_mcp` endpoint.
+A separate project for local MCP tools aimed at **developers**: code generation, testing, linting, cache clearing, and deployment operations. It is separate from the shop's `/api/_mcp` endpoint.
 
-Where `/api/_mcp` gives AI clients access to shop data and merchant operations, `ai-coding-tools` gives AI coding assistants in your IDE access to the Shopware development environment itself. Use this when you want an AI coding assistant in your IDE to run `bin/console`, execute tests, or generate boilerplate code against a local Shopware installation.
+`/api/_mcp` gives AI clients access to shop data and merchant operations. `ai-coding-tools` gives AI coding assistants in your IDE access to the Shopware development environment itself. Use it when you want an AI coding assistant in your IDE to work against a local Shopware installation, for example to:
+
+- Run `bin/console`
+- Run tests
+- Generate boilerplate code
 
 ### Installation
 
@@ -85,7 +93,14 @@ Where `/api/_mcp` gives AI clients access to shop data and merchant operations, 
 /plugin install dev-tooling@shopware-ai-coding-tools
 ```
 
-The marketplace bundles several plugins, for example `dev-tooling` (PHP/JS tooling via MCP), `gh-tooling` (GitHub CLI wrapper), `test-writing` (PHPUnit test generation), and `chunkhound-integration` (semantic code research). Selected skills are also exported as portable [Agent Skills](https://agentskills.io) packages for tools such as Cursor, Codex, and Gemini CLI. See the repository README for the full plugin list and setup steps.
+The marketplace bundles several plugins, for example:
+
+- `dev-tooling` (PHP/JS tooling via MCP)
+- `gh-tooling` (GitHub CLI wrapper)
+- `test-writing` (PHPUnit test generation)
+- `chunkhound-integration` (semantic code research)
+
+Some skills are also exported as portable [Agent Skills](https://agentskills.io) packages for tools such as Cursor, Codex, and Gemini CLI. The repository README has the full plugin list and setup steps.
 
 :::warning Experimental
 `ai-coding-tools` is an experimental community project, not an official Shopware product. Its plugins, skills, and commands can change or be removed at any time.
