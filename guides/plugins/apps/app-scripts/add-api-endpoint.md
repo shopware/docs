@@ -24,7 +24,7 @@ After reading, you will be able to:
 
 ## Prerequisites
 
-* A Shopware cloud store
+* A Shopware shop, for example on [Shopware SaaS](../../../../products/saas/index.md)
 * Basic CLI usage (creating files, directories, running commands)
 * Installed and configured [shopware-cli](../../../../products/tools/cli/index.md) tools
 * General knowledge of [Twig Syntax](https://twig.symfony.com/)

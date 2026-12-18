@@ -7,7 +7,7 @@ nav:
 
 # Storefront Themes
 
-Storefront Themes let you customize the visual appearance of the Shopware [Storefront](../../../concepts/framework/architecture/index.md). They are not a separate extension type, but are either implemented as plugins or, in Cloud environments, delivered via apps.
+Storefront Themes let you customize the visual appearance of the Shopware [Storefront](../../../concepts/framework/architecture/index.md). They are not a separate extension type, but are either implemented as plugins or delivered via apps. On [Shopware SaaS](../../../products/saas/index.md), themes are always delivered via apps.
 
 Unlike regular plugins, themes do not contain backend logic. Their purpose is purely storefront presentation, and they are managed per sales channel through the Theme Manager.
 
@@ -16,9 +16,9 @@ Shopware comes with a default theme built on top of Bootstrap 5. Everything you 
 ```text
 Extensions
 ├── Plugin
-│   └── can include a Theme (not for Cloud)
+│   └── can include a Theme (not on Shopware SaaS)
 └── App
-    └── can include a Theme (Cloud-ready)
+    └── can include a Theme (works on Shopware SaaS)
 ```
 
 Themes support tasks such as:

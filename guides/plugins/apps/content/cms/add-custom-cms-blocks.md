@@ -13,7 +13,7 @@ This functionality is available starting with Shopware 6.4.4.0.
 
 ## Overview
 
-You can [add custom CMS blocks](../../../plugins/content/cms/add-cms-block.md) using the plugin system. However, these will not be available in Shopware cloud stores.
+You can [add custom CMS blocks](../../../plugins/content/cms/add-cms-block.md) using the plugin system. However, these will not be available on [Shopware SaaS](../../../../../products/saas/index.md).
 
 New to Shopware's Shopping Experiences \(CMS\)? Start with the concept behind it:
 

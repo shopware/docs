@@ -16,20 +16,24 @@ App scripts and themes run inside SaaS. App backends, headless frontends and you
 
 ## What you can customize
 
-| Option                                              | Supported on SaaS                |
-| --------------------------------------------------- | -------------------------------- |
-| Cloud-compatible extensions from the Shopware Store | Yes                              |
-| Private apps (your own, not listed in the Store)    | Yes                              |
-| App scripts                                         | Yes, run inside SaaS             |
-| Themes                                              | Yes, uploaded as a private app   |
-| Headless frontends, for example Shopware Frontends  | Yes                              |
-| Plugins                                             | No, extensions are built as apps |
-| Changes to Shopware's core                          | No                               |
-| Database, server or container access                | No                               |
+| Option                                             | Supported on SaaS                |
+| -------------------------------------------------- | -------------------------------- |
+| Extensions marked **Cloud** in the Shopware Store  | Yes                              |
+| Private apps (your own, not listed in the Store)   | Yes                              |
+| App scripts                                        | Yes, run inside SaaS             |
+| Themes                                             | Yes, delivered as an app         |
+| Headless frontends, for example Shopware Frontends | Yes                              |
+| Plugins                                            | No, extensions are built as apps |
+| Changes to Shopware's core                         | No                               |
+| Database, server or container access               | No                               |
 
-## App backends
+Extensions that work on Shopware SaaS are marked **Cloud** in the [Shopware Store](https://store.shopware.com). You may also see Shopware SaaS called "Shopware Cloud"; both names refer to the same product.
 
-If an app has its own backend, the app developer hosts it; it doesn't run on the SaaS infrastructure.
+## When an app needs a backend
+
+Not every app needs its own server. Themes and [app scripts](../../../guides/plugins/apps/app-scripts/index.md) are part of the app itself and run inside SaaS.
+
+An app needs a backend when it receives webhooks, calls the Admin API with its own credentials, or provides payment methods, tax providers or other backend-driven features. See the [app base guide](../../../guides/plugins/apps/app-base-guide.md) for the full list. The app developer hosts that backend; it doesn't run on the SaaS infrastructure.
 
 ## APIs
 

@@ -8,7 +8,7 @@ meta:
 
 # Extending the MCP Server
 
-You can add three capability types to the MCP server: **tools**, **prompts**, and **resources**. There are three ways to implement them: as an **app** (webhook-based, works in Shopware Cloud), a **plugin** (in-process PHP, full DAL access), or a **Symfony bundle** (in-process, always active, no install lifecycle).
+You can add three capability types to the MCP server: **tools**, **prompts**, and **resources**. There are three ways to implement them: as an **app** (webhook-based, works on Shopware SaaS), a **plugin** (in-process PHP, full DAL access), or a **Symfony bundle** (in-process, always active, no install lifecycle).
 
 :::info Compatibility with earlier Shopware versions
 This page describes Shopware 6.7.14.0 and later, where the feature flag is

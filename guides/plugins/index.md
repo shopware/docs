@@ -11,7 +11,7 @@ As a Shopware developer, your primary focus is on developing extensions that enh
 
 Shopware offers two extension types:
 
-- **Plugins**: full system access (self-hosted only)
+- **Plugins**: full system access (self-hosted and PaaS, not Shopware SaaS)
 - **Apps**: based on an HTTP API and run externally; may require an external server to call Shopware APIs and handle webhooks; compatible with [Shopware SaaS](../../products/saas/operations/extensibility.md)
 
 Plugins and apps are installed and activated for the whole Shopware instance.

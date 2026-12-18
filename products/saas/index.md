@@ -24,7 +24,7 @@ Need to change Shopware's core? Then [Shopware PaaS Native](../paas/shopware/ind
 | Backups       | Daily and before every update, plus off-site copies; RPO up to 6 hours                                 |
 | Security      | ISO 27001 certified, DDoS protection, encryption at rest and in transit, SSO with 2FA                  |
 | Limits        | No limits on products, orders or customers; no traffic cap; maximum file size 30 MB                    |
-| Customization | Apps, app scripts, private apps, themes, cloud-compatible Store extensions                             |
+| Customization | Apps, app scripts, private apps, themes, Store extensions marked **Cloud**                             |
 | Updates       | Automatic; new versions and security patches reach SaaS before the self-hosted release                 |
 | Pricing       | All technical services included in the plan fee; nothing billed by usage                               |
 

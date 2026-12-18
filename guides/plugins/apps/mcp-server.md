@@ -12,7 +12,7 @@ Shopware apps can add custom tools, prompts, and resources to the MCP server thr
 Use an app when:
 
 - Your capability runs on a remote service (ERP, PIM, CRM, SaaS backend)
-- You want cloud compatibility (apps work in Shopware Cloud environments where plugins cannot run)
+- You want your capability to work on Shopware SaaS (apps work there, plugins cannot run)
 - Your capability needs to scale or deploy independently from Shopware
 - You are building a SaaS integration where isolation matters more than in-process performance
 

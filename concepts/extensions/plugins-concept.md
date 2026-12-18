@@ -12,7 +12,7 @@ Plugins in Shopware are essentially an extension of [Symfony bundles](https://sy
 Plugins are deeply integrated into Shopware. You can do nearly everything with plugins, like "new User Provider" or "custom Search Engine".
 
 ::: warning
-Plugins are not compatible with Shopware cloud stores. To extend Shopware cloud stores, you need an [App](apps-concept).
+Plugins can't run on [Shopware SaaS](../../products/saas/index.md). To extend a Shopware SaaS shop, you need an [App](apps-concept).
 :::
 
 Learn more about plugins from the [Plugin base guide](../../guides/plugins/plugins/plugin-base-guide)

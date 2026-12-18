@@ -82,7 +82,7 @@ The setup is as simple as calling the following command (after installing ngrok)
 ngrok http 8000
 ```
 
-This will expose your Symfony server on a public URL, so the cloud store can communicate with your app.
+This will expose your Symfony server on a public URL, so your Shopware shop can communicate with your app.
 
 ## Creating the manifest
 

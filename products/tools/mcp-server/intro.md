@@ -59,7 +59,7 @@ Capabilities are registered at container compile time from their service tags. C
 **Use an app when:**
 
 - Your logic runs on a remote service (ERP, PIM, CRM, SaaS administration)
-- You need Cloud compatibility (apps work where plugins cannot)
+- You need it to work on Shopware SaaS (apps work there, plugins cannot run)
 - Your capability should deploy and scale independently from Shopware
 
 ## Spec coverage and known limitations
@@ -101,5 +101,5 @@ The following table lists the pages included in this section.
 To extend the MCP server with your own tools:
 
 - [Extending via Plugin](../../../guides/plugins/plugins/mcp-server.md): in-process PHP with full DAL access, Shopware lifecycle
-- [Extending via App](../../../guides/plugins/apps/mcp-server.md): webhook-based, works in Shopware Cloud
+- [Extending via App](../../../guides/plugins/apps/mcp-server.md): webhook-based, works on Shopware SaaS
 - [Side-by-side comparison](./extending.md): all three capability types for all three extension types

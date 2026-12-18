@@ -7,7 +7,7 @@ nav:
 
 # Apps
 
-Apps are the extension mechanism designed for Shopware’s [Cloud environment](../../../products/saas/index.md). Unlike [plugins](../plugins/index.md), they don't run code directly inside the shop system. Instead, they follow an event-driven, remote-extension model and communicate with external services through APIs. This makes them less intrusive while still highly flexible.
+Apps work on every Shopware edition: self-hosted, PaaS and [Shopware SaaS](../../../products/saas/index.md), where they are the only extension type. Unlike [plugins](../plugins/index.md), apps don't change Shopware's own code. Their logic either runs inside the shop as sandboxed [App Scripts](./app-scripts/index.md) or in an external service that communicates with the shop through webhooks and APIs. This makes them less intrusive while still highly flexible.
 
 Apps are well-suited for use cases such as:
 
@@ -26,7 +26,7 @@ Some app extension points use a [gateway pattern](../apps/gateways/index.md), wh
 For comparison, [App Scripts](../apps/app-scripts/index.md) cover synchronous, sandboxed logic inside the app system, but come with caveats.
 
 ::: info
-Apps also provide theme support, so everything you can do with a theme plugin is also possible in an app. This makes them the preferred option for customizing design in Cloud shops.
+Apps also provide theme support, so everything you can do with a theme plugin is also possible in an app. On Shopware SaaS, themes are always delivered as apps.
 :::
 
 To understand how apps differ from other extension types, see the [Overview table](../../plugins/index.md#which-type-to-build).
