@@ -39,7 +39,7 @@ This comparison table helps you decide which Shopware extension type best fits y
 | Modify database structure               | ✅                   | ❌   | Apps cannot modify the database schema.                                                                             |
 | Integrate payment providers             | ✅                   | ✅   | —                                                                                                                   |
 | Publish in the Shopware Store           | ✅                   | ✅   | —                                                                                                                   |
-| Install in Shopware SaaS shops          | ❌                   | ✅   | Plugins (including theme plugins) cannot run in Shopware SaaS.                                                      |
+| Install in Shopware SaaS shops          | ❌                   | ✅   | Plugins can't run in Shopware SaaS. Themes are supported there when built as an app.                                |
 | Install in Shopware 6 self-hosted shops | ✅                   | ✅   | Apps can be installed and used since Shopware 6.4.0.0.                                                              |
 | Add custom logic/routes/commands        | ✅                   | ⚠️   | Apps implement logic externally via services and webhooks; they cannot add internal Symfony routes or CLI commands. |
 | Control style/template inheritance      | ✅                   | ✅   | This capability is specific to theme plugins.                                                                       |
