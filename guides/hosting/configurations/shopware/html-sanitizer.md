@@ -33,13 +33,15 @@ In this example, the `<img>` tag, as well as the CSS attributes `src`, `alt` and
 
 <<< @/docs/snippets/config/html_sanitizer.yaml
 
-If you want to deactivate the sanitizer despite security risks, you can also do this in the `z-shopware.yaml` using the following code:
+::: warning
+Do not disable the HTML sanitizer to improve performance.
+Extensions may rely on Shopware to remove unsafe HTML before they render user input.
+Disabling the sanitizer can leave these extensions vulnerable to cross-site scripting (XSS).
+:::
+
+Setting `shopware.html_sanitizer.enabled` to `false` in `z-shopware.yaml` disables the HTML sanitizer.
 
 <<< @/docs/snippets/config/html_sanitizer_disabled.yaml
-
-::: warning
-Disabling the HTML sanitizer will allow potentially unsafe or malicious HTML code to be inserted.
-:::
 
 ### Adding new custom tags
 
