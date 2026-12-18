@@ -22,4 +22,4 @@ Each region runs in its own isolated environment, so a failure in one region doe
 
 ## Data processing agreement
 
-Shopware processes personal data on your behalf under a data processing agreement as required by Art. 28 GDPR. The DPA is published at [shopware.com/en/privacy/dpa](https://www.shopware.com/en/privacy/dpa).
+Shopware processes personal data on your behalf under a data processing agreement as required by Art. 28 GDPR. Read the [data processing agreement](https://www.shopware.com/en/privacy/dpa) on the Shopware website.

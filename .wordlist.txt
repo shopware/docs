@@ -489,6 +489,7 @@ GIFs
 GLB
 GMV
 GPT
+GTC
 GenericPage
 GenericPageLoader
 GitLab
@@ -1470,6 +1471,7 @@ defaultConfig
 defaultValue
 delayAware
 deletable
+deliverability
 demodemo
 demoshop
 deno
@@ -1582,6 +1584,7 @@ func
 für
 gRPC
 gd
+geo
 german
 getArrayChanges
 getChildren
