@@ -12,7 +12,7 @@ As a Shopware developer, your primary focus is on developing extensions that enh
 Shopware offers two extension types:
 
 - **Plugins**: full system access (self-hosted only)
-- **Apps**: based on an HTTP API and run externally; may require an external server to call Shopware APIs and handle webhooks; cloud-compatible
+- **Apps**: based on an HTTP API and run externally; may require an external server to call Shopware APIs and handle webhooks; compatible with [Shopware SaaS](../../products/saas/operations/extensibility.md)
 
 Plugins and apps are installed and activated for the whole Shopware instance.
 
@@ -20,7 +20,7 @@ Plugins and apps are installed and activated for the whole Shopware instance.
 Before choosing an extension type, review the recommended [Code structure](../../guides/development/extensions/code-structure.md). Following the standard structure reduces upgrade friction and prevents long-term maintenance issues.
 :::
 
-A storefront theme is *not* a separate extension type, but a stripped-down plugin consisting of a customized storefront UI. In cloud environments, storefront themes are delivered via apps.
+A storefront theme is *not* a separate extension type, but a stripped-down plugin consisting of a customized storefront UI. In Shopware SaaS, storefront themes are delivered via apps.
 
 ## Monetization
 
@@ -32,14 +32,14 @@ This comparison table helps you decide which Shopware extension type best fits y
 
 | Task                                    | Plugin (incl. Theme) | App  | Remarks                                                                                                             |
 | :-------------------------------------- | :------------------- | :--- | :------------------------------------------------------------------------------------------------------------------ |
-| Change Storefront appearance            | ✅                   | ✅   | Themes are storefront-focused plugins. In Cloud, themes are delivered via Apps.                                     |
+| Change Storefront appearance            | ✅                   | ✅   | Themes are storefront-focused plugins. In Shopware SaaS, themes are delivered via apps.                             |
 | Add admin modules                       | ✅                   | ✅   | Themes do not add admin modules.                                                                                    |
 | Execute webhooks                        | ✅                   | ✅   | Apps are webhook-first. Plugins can also call external services.                                                    |
 | Add custom entities                     | ✅                   | ✅   | —                                                                                                                   |
 | Modify database structure               | ✅                   | ❌   | Apps cannot modify the database schema.                                                                             |
 | Integrate payment providers             | ✅                   | ✅   | —                                                                                                                   |
 | Publish in the Shopware Store           | ✅                   | ✅   | —                                                                                                                   |
-| Install in Shopware 6 Cloud shops       | ❌                   | ✅   | Plugins (including theme plugins) cannot run in Cloud.                                                              |
+| Install in Shopware SaaS shops          | ❌                   | ✅   | Plugins (including theme plugins) cannot run in Shopware SaaS.                                                      |
 | Install in Shopware 6 self-hosted shops | ✅                   | ✅   | Apps can be installed and used since Shopware 6.4.0.0.                                                              |
 | Add custom logic/routes/commands        | ✅                   | ⚠️   | Apps implement logic externally via services and webhooks; they cannot add internal Symfony routes or CLI commands. |
 | Control style/template inheritance      | ✅                   | ✅   | This capability is specific to theme plugins.                                                                       |

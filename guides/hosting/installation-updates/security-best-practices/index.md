@@ -13,7 +13,7 @@ If you suspect an attack, follow the [incident response guide](incident-response
 
 ## Understand your responsibilities
 
-With **Shopware SaaS**, Shopware operates and secures the platform and its infrastructure, including automatically applying platform updates and security patches.
+With **[Shopware SaaS](../../../../products/saas/security/shared-responsibility.md)**, Shopware operates and secures the platform and its infrastructure, including automatically applying platform updates and security patches.
 You do not need to manage servers or install the Security Plugin yourself.
 
 With **[Shopware PaaS Native](../../../../products/paas/shopware/index.md)**, Shopware manages the underlying infrastructure, including servers, networking, managed databases, and platform backups.

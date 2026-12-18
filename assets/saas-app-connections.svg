@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340" width="1040" height="340" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
+  <title id="t">How apps and other systems connect to a Shopware SaaS shop</title>
+  <desc id="d">Shopware SaaS runs your shop, including the Storefront and Administration, and handles updates, scaling and security. App scripts and themes run inside SaaS. Systems hosted by you or the app developer connect through the shop's interfaces: the shop sends webhooks to app backends, and app backends call the Admin API. Headless frontends use the Store API for catalog, cart and checkout. ERP, PIM and other systems use the Admin API, for example to sync products and orders.</desc>
+  <defs>
+    <style>
+      .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+      .h { font-size: 15px; font-weight: 650; fill: #0E2A47; }
+      .s { font-size: 13px; fill: #5B6B80; }
+      .lbl { font-size: 12px; fill: #5B6B80; }
+      .card { fill: #FFFFFF; stroke: #D6DEE8; stroke-width: 1; }
+      .saas { fill: #EAF5FF; stroke: #B9DDFB; stroke-width: 1; }
+      .ext { fill: #F3F6FA; stroke: #D6DEE8; stroke-width: 1; }
+      .port { fill: #189EFF; }
+      .portt { font-size: 12.5px; font-weight: 650; fill: #FFFFFF; }
+      .note { fill: #EAF5FF; stroke: #B9DDFB; stroke-width: 1; }
+      .notet { font-size: 12.5px; font-weight: 550; fill: #0B6FC2; }
+      .blue { stroke: #189EFF; fill: none; stroke-width: 2; }
+      .div { stroke: #E3E9F0; stroke-width: 1; fill: none; }
+      @media (prefers-color-scheme: dark) {
+        .h { fill: #E6EDF5; }
+        .s, .lbl { fill: #9FB0C4; }
+        .card { fill: #1C2633; stroke: #2F3E52; }
+        .saas { fill: #0F2538; stroke: #1F4A6E; }
+        .ext { fill: #161E29; stroke: #2F3E52; }
+        .port { fill: #1683D6; }
+        .note { fill: #12304A; stroke: #1F4A6E; }
+        .notet { fill: #7CC4FF; }
+        .div { stroke: #2F3E52; }
+      }
+    </style>
+    <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#189EFF"/></marker>
+  </defs>
+
+  <g class="t">
+    <!-- Outside SaaS -->
+    <rect class="ext" x="20" y="30" width="340" height="290" rx="20"/>
+    <text class="h" x="42" y="62">Hosted by you or the app developer</text>
+    <rect class="card" x="40" y="78" width="300" height="66" rx="14"/>
+    <text class="h" x="60" y="106">App backend</text>
+    <text class="s" x="60" y="127">Store app or your own private app</text>
+    <rect class="card" x="40" y="160" width="300" height="66" rx="14"/>
+    <text class="h" x="60" y="188">Headless frontend</text>
+    <text class="s" x="60" y="209">For example Shopware Frontends</text>
+    <rect class="card" x="40" y="242" width="300" height="66" rx="14"/>
+    <text class="h" x="60" y="270">ERP, PIM and other systems</text>
+    <text class="s" x="60" y="291">Connected as API integrations</text>
+
+    <!-- Shopware SaaS -->
+    <rect class="saas" x="600" y="30" width="420" height="290" rx="20"/>
+    <text class="h" x="622" y="62">Shopware SaaS, run by Shopware</text>
+    <rect class="card" x="620" y="78" width="380" height="230" rx="14"/>
+
+    <!-- Interfaces column -->
+    <rect class="port" x="636" y="86" width="120" height="24" rx="12"/>
+    <text class="portt" x="696" y="102" text-anchor="middle">Webhooks</text>
+    <rect class="port" x="636" y="114" width="120" height="24" rx="12"/>
+    <text class="portt" x="696" y="130" text-anchor="middle">Admin API</text>
+    <rect class="port" x="636" y="181" width="120" height="24" rx="12"/>
+    <text class="portt" x="696" y="197" text-anchor="middle">Store API</text>
+    <rect class="port" x="636" y="263" width="120" height="24" rx="12"/>
+    <text class="portt" x="696" y="279" text-anchor="middle">Admin API</text>
+    <path class="div" d="M772 92 V 294"/>
+
+    <!-- Shop content: one block, centered, not tied to a row -->
+    <text class="h" x="790" y="134">Your shop</text>
+    <text class="s" x="790" y="155">Storefront and Administration</text>
+    <rect class="note" x="790" y="172" width="194" height="44" rx="12"/>
+    <text class="notet" x="804" y="190">App scripts and themes</text>
+    <text class="notet" x="804" y="207">run inside SaaS</text>
+    <rect class="note" x="790" y="224" width="194" height="44" rx="12"/>
+    <text class="notet" x="804" y="242">Updates, scaling, security</text>
+    <text class="notet" x="804" y="259">handled by Shopware</text>
+
+    <!-- Connections: straight, one per interface -->
+    <path class="blue" d="M632 98 H 344" marker-end="url(#ab)"/>
+    <text class="lbl" x="480" y="90" text-anchor="middle">events, sent to your app</text>
+    <path class="blue" d="M340 126 H 632" marker-end="url(#ab)"/>
+    <text class="lbl" x="480" y="146" text-anchor="middle">your app reads and writes data</text>
+    <path class="blue" d="M340 193 H 632" marker-end="url(#ab)"/>
+    <text class="lbl" x="480" y="185" text-anchor="middle">catalog, cart and checkout</text>
+    <path class="blue" d="M340 275 H 632" marker-end="url(#ab)"/>
+    <text class="lbl" x="480" y="267" text-anchor="middle">for example, sync products and orders</text>
+  </g></svg>

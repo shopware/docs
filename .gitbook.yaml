@@ -262,6 +262,7 @@ redirects:
     products/Nexus/: /nexus/
     products/nexus/: /nexus/
     products/cli/: products/tools/cli/
+    products/saas.html: products/saas/index.html
     guides/installation/start-developing.html: guides/development/start-developing.html
     concepts/translations/: concepts/framework/translations/
     guides/hosting/installation-updates/deployments/deployment-helper.html: guides/hosting/installation-updates/deployments/deployment-helper/index.html

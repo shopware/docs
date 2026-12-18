@@ -9,7 +9,7 @@ nav:
 
 ::: info
 This feature is exclusively intended for self-hosted shops.
-However, it's important to note that the implementation is currently not available for cloud stores.
+However, it's important to note that the implementation is currently not available on [Shopware SaaS](../../../../products/saas/index.md).
 :::
 
 ## Overview

@@ -7,7 +7,7 @@ nav:
 
 # Apps
 
-Apps are the extension mechanism designed for Shopware’s [Cloud environment](../../../products/saas.md). Unlike [plugins](../plugins/index.md), they don't run code directly inside the shop system. Instead, they follow an event-driven, remote-extension model and communicate with external services through APIs. This makes them less intrusive while still highly flexible.
+Apps are the extension mechanism designed for Shopware’s [Cloud environment](../../../products/saas/index.md). Unlike [plugins](../plugins/index.md), they don't run code directly inside the shop system. Instead, they follow an event-driven, remote-extension model and communicate with external services through APIs. This makes them less intrusive while still highly flexible.
 
 Apps are well-suited for use cases such as:
 

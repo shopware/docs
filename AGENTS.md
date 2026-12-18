@@ -17,7 +17,7 @@ The repository follows a 4-tier hierarchical organization:
 
 - **`/concepts/`** - High-level architectural concepts (API, commerce, extensions, framework)
 - **`/guides/`** - Step-by-step tutorials (hosting, installation, integrations, plugins)
-- **`/products/`** - Product-specific documentation (CLI, PaaS, extensions, Digital Sales Rooms)
+- **`/products/`** - Product-specific documentation (CLI, SaaS, PaaS, extensions, Digital Sales Rooms)
 - **`/resources/`** - References, guidelines, ADRs, and tooling documentation
 
 ## Common Development Commands

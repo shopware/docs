@@ -300,16 +300,20 @@ CycloneDX
 DAL
 DBAL
 DDL
+DDoS
 DER
 DESC
 DHL
 DIC
 DIC EntityRepository
+DKIM
+DMARC
 DNF
 DNS
 DOCX
 DOM
 DOMPurify
+DPA
 DS
 DSGVO
 DSN
@@ -483,6 +487,7 @@ GHSA
 GID
 GIFs
 GLB
+GMV
 GPT
 GenericPage
 GenericPageLoader
@@ -667,6 +672,7 @@ Mixins
 Modul
 Modularity
 ModuleFactory
+Mollie
 MongoDbSessionHandler
 Monolog
 Monorepo
@@ -884,6 +890,7 @@ Pseudocode
 Punctuations
 Quickstart
 QuillJS
+RC
 RDB
 RDBMS
 README
@@ -943,6 +950,7 @@ SDK's
 SDKs
 SEO
 SEOs
+SES
 SFC
 SFCs
 SFTP
@@ -953,6 +961,7 @@ SMS
 SMTP
 SPA's
 SPAs
+SPF
 SQS
 SSHes
 SSL
@@ -1074,6 +1083,7 @@ TTL
 TTLs
 TUI
 TUI's
+TXT
 TaxFreeConfigField
 TaxProvider
 TaxProviderStruct
