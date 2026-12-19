@@ -31,6 +31,8 @@ Your app needs an [iframe module](add-custom-modules.md) and a backend that comp
 The token is signed with the `shop-secret` your backend provided in the registration response, so the backend can verify it without calling the shop.
 The `app-secret` from the Shopware Account plays no role here.
 
+The Administration finds your app by the origin of the iframe, so your manifest needs a [`<base-app-url>`](starter-admin-extension.md#add-the-entry-point-link-to-your-manifest) in the `<admin>` section, and the iframe has to be served from the origin of that URL. Give each app its own origin.
+
 ## The Flow
 
 ```mermaid
@@ -48,8 +50,8 @@ sequenceDiagram
     App Backend->>Iframe: Responds
 ```
 
-The Administration picks the app from the origin of the iframe.
-You cannot pass an app name, so an app can only get a token for itself.
+The Administration picks the app by comparing the origin of the iframe with the origin of the `base-app-url` of the installed apps. You cannot pass an app name.
+If two installed apps share an origin, for example at different paths of one domain, the Administration takes the first match and can issue the token of the other app. Your backend then rejects it.
 
 ## Get the token in the iframe
 
@@ -72,6 +74,7 @@ const response = await fetch('https://my-app-backend.example.com/admin/products'
 
 - the current user is not allowed to use your app. The user needs to be an admin or have the `app.all` or `app.<appName>` privilege.
 - the extension is a plugin. Only apps can request the token.
+- no installed app has the origin of the iframe as the origin of its `base-app-url`.
 
 ### Reuse the token
 
