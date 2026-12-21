@@ -46,4 +46,19 @@ $webhook->payload; // the event data
 - [Payment Validate](https://github.com/shopware/app-php-sdk/blob/main/src/Context/Payment/PaymentValidateAction.php) - Payment validate action
 - [Payment Finalize](https://github.com/shopware/app-php-sdk/blob/main/src/Context/Payment/PaymentFinalizeAction.php) - Payment finalize action
 
+## Administration ACL token
+
+An app iframe in the Administration sends a signed ACL token in the `x-shopware-auth` header of its requests. The `resolveAclToken()` method of the `ShopResolver` loads the shop, verifies the token and returns an `AclTokenAction` with the `shop` and the `aclToken`:
+
+```php
+$action = $shopResolver->resolveAclToken($psrRequest, 'MyApp');
+
+if (!$action->aclToken->hasPermission('product:read')) {
+    // respond with 403
+}
+```
+
+A missing header throws a `SignatureNotFoundException`, an unknown shop a `ShopNotFoundException` and an invalid token a `SignatureInvalidException`.
+For the claims, the checks and the verification of a raw token, see [Administration ACL Token for App Backends](../../administration/administration-acl-token.md).
+
 Next, we will look into the [Signing of responses](./04-signing).
