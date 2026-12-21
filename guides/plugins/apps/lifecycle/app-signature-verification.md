@@ -32,7 +32,7 @@ You should be familiar with the concept of Apps and their registration flow.
 <PageRef page="../app-base-guide" />
 
 Your app server must be also accessible for the Shopware server.
-You can use a tunneling service like [ngrok](https://ngrok.com/) for development.
+You can use a tunneling service like [ngrok](https://ngrok.com/) or the [Hookdeck CLI](https://hookdeck.com/docs/cli) for development.
 
 ## Validating requests
 
