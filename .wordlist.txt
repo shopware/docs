@@ -513,6 +513,7 @@ Hotjar
 HowTos
 IAM
 IANA
+IBAN
 IDEs
 IETF
 IPV
@@ -548,6 +549,7 @@ JSON
 JUnit
 JVM
 JWT
+JWTs
 JavaScript
 JestJS
 JetBrains
@@ -1898,6 +1900,7 @@ precompile
 preconfigured
 prefetch
 prefetching
+prefilled
 prefixer
 preflight
 preload
@@ -1991,6 +1994,7 @@ resolvers
 resubmittable
 rethrow
 rethrown
+rethrows
 retryability
 returnUrl
 revalidation

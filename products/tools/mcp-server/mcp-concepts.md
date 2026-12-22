@@ -8,13 +8,13 @@ meta:
 
 # MCP Concepts
 
-The Model Context Protocol (MCP) defines three building blocks that servers can expose: **tools**, **resources**, and **prompts**. Knowing what each one does and when to use it is the starting point for working with Shopware's MCP server or building your own extensions.
+The Model Context Protocol (MCP) defines three building blocks that servers can offer: **tools**, **resources**, and **prompts**. Start by learning what each one does and when to use it. You need this to work with Shopware's MCP server or to build your own extensions.
 
 The full specification is available at [modelcontextprotocol.io](https://modelcontextprotocol.io/specification/).
 
 ## Tools
 
-A tool is a callable function that the AI agent invokes to take an action or retrieve data. The agent reads the tool's name and description and decides when to call it based on the user's request. Tools accept typed parameters and return structured results.
+A tool is a function the AI agent calls to do something or to fetch data. The agent reads the tool's name and description. Based on the user's request, it decides when to call the tool. Tools take typed parameters and return structured results.
 
 ```mermaid
 sequenceDiagram
@@ -28,14 +28,14 @@ sequenceDiagram
 
 - The agent needs to decide when and whether to call it
 - The operation requires parameters beyond a simple identifier
-- The capability involves writes, state changes, or dynamic queries
+- The capability writes data, changes state, or runs dynamic queries
 - You want the tool description to guide agent behavior (for example, "use this before building search criteria")
 
-**Shopware examples:** `shopware-entity-search`, `shopware-entity-upsert`, `shopware-order-state`
+**Shopware examples:** `shopware-entity-search`, `shopware-entity-upsert`, `shopware-state-transition`
 
 ## Resources
 
-A resource is a read-only data endpoint identified by a URI. Resources expose stable reference data that the agent or client can fetch without any decision-making. Unlike tools, resources have no description to guide the agent; they are simply data at a known address.
+A resource is read-only data at a fixed URI. Resources hold stable reference data. The agent or client can fetch it without making any decision. Unlike tools, resources have no description to guide the agent. They are just data at a known address.
 
 ```text
 shopware://entities          → list of all entity names
@@ -46,15 +46,21 @@ shopware://state-machines    → states and valid transitions per machine
 **When to use a resource:**
 
 - The data is read-only and identified by a stable, predictable URI
-- The information is needed frequently and does not change mid-session (entity names, currencies, languages)
-- You want the client or agent to load context without consuming tool-call budget
+- The information is needed often and does not change during a session (entity names, currencies, languages)
+- You want the client or agent to load context without using up its tool-call budget
 - The dataset is small enough to fit in context (for large or dynamic data, use a tool with filter parameters instead)
 
 **Shopware examples:** `shopware://entities`, `shopware://business-events`, `shopware://flow-actions`
 
 ## Prompts
 
-A prompt is a named instruction template that defines the AI's behavior in a specific domain. Prompts explain how to combine tools for real-world tasks, describe entity relationships, and provide guidance on error recovery. They are user-triggered (the client requests a specific prompt) rather than agent-driven.
+A prompt is a named instruction template. It sets how the AI behaves in a specific domain. Prompts:
+
+- Explain how to combine tools for real-world tasks
+- Describe entity relationships
+- Give guidance on recovering from errors
+
+The user triggers a prompt (the client requests a specific prompt). The agent does not.
 
 ```mermaid
 sequenceDiagram
@@ -66,11 +72,11 @@ sequenceDiagram
 
 **When to use a prompt:**
 
-- You want to provide step-by-step sequences for common tasks
+- You want to give step-by-step instructions for common tasks
 - You want to explain domain-specific concepts (entity relationships, state machine semantics)
 - You want to mention available resources and when to use them
 
-**Shopware example:** `shopware-context` explains the DAL criteria format, core entity relationships, available tools by purpose, and error recovery guidance.
+**Shopware example:** `shopware-context` explains the DAL criteria format and core entity relationships. It also lists the available tools by purpose and gives guidance on recovering from errors.
 
 ## Comparison
 
@@ -87,15 +93,17 @@ sequenceDiagram
 
 A well-designed MCP server uses all three:
 
-1. **Resources** provide reference data (entity names, sales channel IDs, state transitions) so the agent does not waste tool calls on lookups.
+1. **Resources** give reference data (entity names, sales channel IDs, state transitions). The agent doesn't waste tool calls on lookups.
 2. **Prompts** explain how to combine tools for real tasks and remind the agent which resources exist.
 3. **Tools** do the actual work: search, read, write, transition state.
 
 For example, to ship an order, the agent would:
 
 1. Read `shopware://state-machines` to confirm `ship` is a valid delivery action
-2. Call `shopware-order-state` with `deliveryAction: "ship"` and `dryRun: true` to preview
+2. Call `shopware-state-transition` with a transition `{"entity": "order_delivery", "id": "<delivery-uuid>", "action": "ship"}` and `dryRun: true` to preview
 3. Call again with `dryRun: false` to execute
+
+Since 6.7.18.0, `shopware-state-transition` replaces the deprecated `shopware-order-state` for this task.
 
 The resource saved one tool that did the work; the prompt explained the pattern.
 

@@ -8,12 +8,12 @@ meta:
 
 # Examples
 
-Step-by-step workflows showing how the built-in tools and resources work together. Each section shows the sequence of tool calls an AI agent would make for a common task.
+These step-by-step workflows show how the built-in tools and resources work together. Each section shows the tool calls an AI agent makes, in order, for a common task.
 
 ## Exploring the data model
 
 **Discover all entity names:**
-Read the `shopware://entities` resource with no tool call needed.
+Read the `shopware://entities` resource. You don't need a tool call.
 
 **Understand an entity's fields and associations:**
 
@@ -25,7 +25,27 @@ Read the `shopware://entities` resource with no tool call needed.
 
 :::
 
-Use the schema result to understand which fields and association names are valid before building search criteria.
+Before you build search criteria, check the schema result to see which fields and association names are valid.
+
+Since 6.7.18.0, fields also carry these keys where they apply:
+
+- `description`
+- `readOnly`
+- `maxLength`
+- `requiredOnCreate`
+- `allowedValues` with `strict`
+
+Extensions can store values outside `allowedValues`. To see them too, request them. This needs the `read` privilege of the entity:
+
+::: code-group
+
+```json [Tool: shopware-entity-schema]
+{"entity": "category", "includeStoredValues": true}
+```
+
+:::
+
+A field with a non-strict list then has `storedValues`. For example, `category.type` lists the values that extensions added next to `page`, `link`, and `folder`.
 
 ## Searching for products
 
@@ -62,7 +82,7 @@ Use the schema result to understand which fields and association names are valid
 
 :::
 
-Continue incrementing `page` until `page * limit >= _meta.total`.
+Keep increasing `page` until `page * limit >= _meta.total`.
 
 **Select specific fields with explicit includes:**
 
@@ -92,22 +112,43 @@ Continue incrementing `page` until `page * limit >= _meta.total`.
 
 :::
 
+Since 6.7.18.0, you change states with `shopware-state-transition` in the `state` toolset. It replaces the deprecated `shopware-order-state`. `shopware-tool-search` no longer returns the old tool, and it will be removed in 6.8.0.0. The tool takes record IDs, not order numbers, so find them first. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
+
+**Find the IDs of an order, its transactions, and its deliveries:**
+
+::: code-group
+
+```json [Tool: shopware-entity-search]
+{
+    "entity": "order",
+    "criteria": "{\"filter\": [{\"type\": \"equals\", \"field\": \"orderNumber\", \"value\": \"10001\"}], \"associations\": {\"transactions\": {}, \"deliveries\": {}}, \"includes\": {\"order\": [\"id\", \"orderNumber\", \"transactions\", \"deliveries\"], \"order_transaction\": [\"id\"], \"order_delivery\": [\"id\"]}}"
+}
+```
+
+:::
+
 **Preview shipping a delivery:**
 
 ::: code-group
 
-```json [Tool: shopware-order-state]
-{"orderNumber": "10001", "deliveryAction": "ship", "dryRun": true}
+```json [Tool: shopware-state-transition]
+{"transitions": "[{\"entity\": \"order_delivery\", \"id\": \"<delivery-uuid>\", \"action\": \"ship\"}]", "dryRun": true}
 ```
 
 :::
+
+The dry run changes nothing. For each record, it returns:
+
+- The current state in `from`
+- Whether the action is valid, in `actionValid`
+- The `availableTransitions`
 
 **Execute the shipment:**
 
 ::: code-group
 
-```json [Tool: shopware-order-state]
-{"orderNumber": "10001", "deliveryAction": "ship", "dryRun": false}
+```json [Tool: shopware-state-transition]
+{"transitions": "[{\"entity\": \"order_delivery\", \"id\": \"<delivery-uuid>\", \"action\": \"ship\"}]", "dryRun": false}
 ```
 
 :::
@@ -116,23 +157,39 @@ Continue incrementing `page` until `page * limit >= _meta.total`.
 
 ::: code-group
 
-```json [Tool: shopware-order-state]
-{"orderNumber": "10001", "orderAction": "cancel", "transactionAction": "cancel", "deliveryAction": "cancel", "dryRun": true}
+```json [Tool: shopware-state-transition]
+{
+    "transitions": "[{\"entity\": \"order\", \"id\": \"<order-uuid>\", \"action\": \"cancel\"}, {\"entity\": \"order_transaction\", \"id\": \"<transaction-uuid>\", \"action\": \"cancel\"}, {\"entity\": \"order_delivery\", \"id\": \"<delivery-uuid>\", \"action\": \"cancel\"}]",
+    "dryRun": true
+}
 ```
 
 :::
 
-**Cancel order and refund paid transaction:**
+**Cancel the order and refund the paid transaction:**
 
 ::: code-group
 
-```json [Tool: shopware-order-state]
-{"orderNumber": "10001", "orderAction": "cancel", "transactionAction": "refund", "deliveryAction": "cancel", "dryRun": false}
+```json [Tool: shopware-state-transition]
+{
+    "transitions": "[{\"entity\": \"order\", \"id\": \"<order-uuid>\", \"action\": \"cancel\"}, {\"entity\": \"order_transaction\", \"id\": \"<transaction-uuid>\", \"action\": \"refund\"}, {\"entity\": \"order_delivery\", \"id\": \"<delivery-uuid>\", \"action\": \"cancel\"}]",
+    "dryRun": false
+}
 ```
 
 :::
 
-Read `shopware://state-machines` first to see valid actions for each state machine state.
+A call takes at most 100 transitions. Before it applies anything, Shopware checks the first action of every record. Then it applies the transitions one by one, in the given order.
+
+There is no batch transaction. On the first failure:
+
+- The call stops.
+- Transitions applied before the failure stay applied.
+- `details.transitions` reports each transition with the status `applied`, `failed`, `notAttempted`, or `indeterminate`.
+
+Never retry an `indeterminate` transition blindly. Read the record first, because the transition may already be applied.
+
+Read `shopware://state-machines` to see all states and valid transition actions. The tool works for every entity with a state machine field. When an entity has more than one, name the field in `stateField`.
 
 ## System configuration
 
@@ -184,6 +241,33 @@ Read `shopware://state-machines` first to see valid actions for each state machi
 
 Use `shopware://currencies` to find `currencyId`. Use `shopware-entity-search` on `tax` to find `taxId`.
 
+Since 6.7.18.0, pass `"mode": "create"` to make sure the call only creates records. If a record with the given id already exists, the call fails and writes nothing. The result names the operation of each record:
+
+::: code-group
+
+```json [Tool: shopware-entity-upsert]
+{
+    "entity": "tax",
+    "payload": "{\"name\": \"Reduced rate\", \"taxRate\": 7}",
+    "mode": "create",
+    "dryRun": true
+}
+```
+
+```json [structuredContent]
+{"result": [{"entity": "tax", "ids": ["<tax-uuid>"], "operation": "insert"}], "_meta": {"dryRun": true}}
+```
+
+:::
+
+A typo in a field name fails the whole call, both in the dry run and in the real write. The error points to the field and suggests the closest match:
+
+```json
+{"error": {"code": "unknown_field",
+  "message": "record 0, /manusfacturerId: Unknown field \"manusfacturerId\" on \"product\". Did you mean \"manufacturerId\"?",
+  "pointer": "/manusfacturerId", "recordIndex": 0, "details": {"suggestion": "manufacturerId"}}}
+```
+
 **Update an existing entity:**
 
 ::: code-group
@@ -192,11 +276,36 @@ Use `shopware://currencies` to find `currencyId`. Use `shopware-entity-search` o
 {
     "entity": "product",
     "payload": "{\"id\": \"<product-uuid>\", \"stock\": 50}",
+    "mode": "update",
     "dryRun": false
 }
 ```
 
 :::
+
+With `"mode": "update"`, the call fails if the id does not exist. It does not create a new product. Without `mode`, the default `upsert` creates each record that doesn't exist and updates each one that does.
+
+**Change many records in one call (preview first):**
+
+For imports and bulk changes, use `shopware-entity-sync`. This example adds a category to two products and removes another category from one of them. To remove a many-to-many link, delete it on the mapping entity:
+
+::: code-group
+
+```json [Tool: shopware-entity-sync]
+{
+    "operations": "[{\"key\": \"add-category\", \"entity\": \"product\", \"action\": \"upsert\", \"payload\": [{\"id\": \"<product-uuid-1>\", \"categories\": [{\"id\": \"<new-category-uuid>\"}]}, {\"id\": \"<product-uuid-2>\", \"categories\": [{\"id\": \"<new-category-uuid>\"}]}]}, {\"key\": \"remove-category\", \"entity\": \"product_category\", \"action\": \"delete\", \"payload\": [{\"productId\": \"<product-uuid-1>\", \"categoryId\": \"<old-category-uuid>\"}]}]",
+    "dryRun": true
+}
+```
+
+:::
+
+The dry run runs every operation in one transaction and then rolls it back, so it changes nothing. For each record, it reports whether it would be inserted, updated, or deleted. If a record fails, the error names it in two ways:
+
+- `recordIndex`, counted across the whole batch
+- Its operation key in `details.operation`
+
+To write, call again with `"dryRun": false`. See [shopware-entity-sync](./tools-reference.md#shopware-entity-sync).
 
 ## Analytics and reporting
 
@@ -295,4 +404,14 @@ Read `shopware://state-machines` to see all states and valid transition actions 
 
 ## Merchant workflow tools
 
-Higher-level tools for merchant operations (order summaries, customer lookup, product creation with human-readable parameters, revenue and bestseller reports, storefront search, cart management, and checkout flows) are provided by the [SwagMcpMerchantTools](./shopware-extensions.md#swagmcpmerchanttools) plugin under the `merchant-*` namespace. Refer to that plugin's documentation for examples.
+The [SwagMcpMerchantTools](./shopware-extensions.md#swagmcpmerchanttools) plugin adds higher-level tools for merchant operations under the `merchant-*` namespace:
+
+- Order summaries
+- Customer lookup
+- Product creation with human-readable parameters
+- Revenue and bestseller reports
+- Storefront search
+- Cart management
+- Checkout flows
+
+That plugin's documentation has examples.
