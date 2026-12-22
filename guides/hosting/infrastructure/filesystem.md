@@ -11,8 +11,8 @@ nav:
 
 Shopware 6 stores a wide variety of files — product images and videos, generated documents such as invoices and delivery notes, theme assets, and sitemaps. By default, all of these are written to the local disk inside your project directory. That is fine for a single server, but it stops working as soon as you scale out:
 
-* In a **cluster** with multiple app servers, every server needs to read and write the same files. Local disk is per-server, so files uploaded on one node are invisible to the others. A **shared, external storage is required** (see [Cluster Setup](../installation-updates/cluster-setup)).
-* Even on a **single server**, external object storage (S3 and compatible providers) gives you automatic backups, redundancy, and storage that scales with your data without filling up the server disk.
+- In a **cluster** with multiple app servers, every server needs to read and write the same files. Local disk is per-server, so files uploaded on one node are invisible to the others. A **shared, external storage is required** (see [Cluster Setup](../installation-updates/cluster-setup)).
+- Even on a **single server**, external object storage (S3 and compatible providers) gives you automatic backups, redundancy, and storage that scales with your data without filling up the server disk.
 
 Shopware uses [Flysystem](https://flysystem.thephpleague.com/docs/) to talk to all of these storage backends through one common interface, so your shop reads and writes files the same way regardless of where they physically live.
 
@@ -227,6 +227,28 @@ shopware:
 
 The bucket must use the [fine-grained ACL mode](https://cloud.google.com/storage/docs/access-control#choose_between_uniform_and_fine-grained_access) so that Shopware can manage object visibility.
 
+## Administration Vite metadata must stay local
+
+When you serve assets from S3, Azure, or another Flysystem adapter, the Administration still reads its Vite metadata from the local disk.
+Since Shopware 6.7, the Administration resolves the following files of every bundle from the bundle's own directory, not from the `asset` filesystem:
+
+- `Resources/public/administration/.vite/entrypoints.json`
+- `Resources/public/administration/.vite/manifest.json`
+
+If these files are missing locally, the Administration cannot find its JavaScript and CSS entry points, even though the assets themselves exist in your bucket.
+Keep them on the local disk of every application server, next to the bundle that ships them.
+
+::: warning
+Do not delete or exclude the `.vite/` folders when you move assets to remote storage.
+The remote copy of these files is not used.
+:::
+
+Practical hints:
+
+- Build the Administration assets during the image build and run `bin/console assets:install` at deploy time to publish them to the configured asset filesystem.
+- If you build the assets after the image is created, keep the `.vite/` folders in the image or on a mounted volume.
+- When you clean up `Resources/public`, for example to slim down an image, exclude `administration/.vite/`.
+
 ## Migrating an existing filesystem to a new adapter
 
 Changing the `filesystem` configuration only tells Shopware **where** to read and write files from now on. It does **not** move files that already exist. If you switch a shop with existing media from `local` to `amazon-s3` without copying the files first, that media will return 404 errors, because Shopware will look for it in the new (empty) bucket.
@@ -324,9 +346,9 @@ bin/console theme:compile
 
 ### Verifying the migration
 
-* Open the storefront and Administration and confirm media loads.
-* In the browser network tab, media URLs should point to your S3 endpoint or CDN domain (the configured `url`), not the local domain.
-* Upload a new media file in the Administration and confirm it appears in the bucket.
+- Open the storefront and Administration and confirm media loads.
+- In the browser network tab, media URLs should point to your S3 endpoint or CDN domain (the configured `url`), not the local domain.
+- Upload a new media file in the Administration and confirm it appears in the bucket.
 
 Once verified, you can remove the old files from the local `public/` and `files/` directories.
 
