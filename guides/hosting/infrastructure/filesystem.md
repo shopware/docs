@@ -227,6 +227,28 @@ shopware:
 
 The bucket must use the [fine-grained ACL mode](https://cloud.google.com/storage/docs/access-control#choose_between_uniform_and_fine-grained_access) so that Shopware can manage object visibility.
 
+## Administration Vite metadata must stay local
+
+When you serve assets from S3, Azure, or another Flysystem adapter, the Administration still reads its Vite metadata from the local disk.
+Since Shopware 6.7, the Administration resolves the following files of every bundle from the bundle's own directory, not from the `asset` filesystem:
+
+- `Resources/public/administration/.vite/entrypoints.json`
+- `Resources/public/administration/.vite/manifest.json`
+
+If these files are missing locally, the Administration cannot find its JavaScript and CSS entry points, even though the assets themselves exist in your bucket.
+Keep them on the local disk of every application server, next to the bundle that ships them.
+
+::: warning
+Do not delete or exclude the `.vite/` folders when you move assets to remote storage.
+The remote copy of these files is not used.
+:::
+
+Practical hints:
+
+- Build the Administration assets during the image build and run `bin/console assets:install` at deploy time to publish them to the configured asset filesystem.
+- If you build the assets after the image is created, keep the `.vite/` folders in the image or on a mounted volume.
+- When you clean up `Resources/public`, for example to slim down an image, exclude `administration/.vite/`.
+
 ## Migrating an existing filesystem to a new adapter
 
 Changing the `filesystem` configuration only tells Shopware **where** to read and write files from now on. It does **not** move files that already exist. If you switch a shop with existing media from `local` to `amazon-s3` without copying the files first, that media will return 404 errors, because Shopware will look for it in the new (empty) bucket.
