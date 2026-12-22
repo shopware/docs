@@ -160,8 +160,13 @@ If the attributes contradict each other or the privileges, the app fails to inst
 
 - `read-only="true"` together with `destructive="true"`
 - `read-only="true"` on a tool whose `<required-privileges>` contain a privilege that does not end in `:read`
+- `destructive="false"` on a tool whose `<required-privileges>` contain a `:delete` privilege
 
 `read-only="true" destructive="false"` is valid.
+
+:::warning Require Shopware 6.7.18
+Shopware 6.7.11 to 6.7.17 do not know the `read-only` and `destructive` attributes and reject an app that uses them. If you set them, require at least 6.7.18 in `<compatibility>` of your `manifest.xml`.
+:::
 
 ### Required privileges
 
@@ -380,12 +385,12 @@ To report a failure with your own message, return the failure envelope. Any HTTP
 
 Since Shopware 6.7.18.0, every other failure is a failed tool call with `isError: true` and the code `app_error`, in both URL modes. The message is generic. It doesn't contain your response body or an exception message. Shopware logs the details:
 
-| Situation                                                       | Message to the client                                                                  |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| HTTP status outside 2xx, body is not a failure envelope         | `App capability "<name>" failed with HTTP status <status>.`                            |
-| 2xx with an empty or whitespace-only body                       | `App capability "<name>" returned an empty response.`                                  |
-| Timeout or connection error of an external URL                  | `App capability "<name>" could not be reached.`                                        |
-| Exception during an internal-path call                          | `App capability "<name>" internal execution failed.`                                   |
+| Situation                                               | Message to the client                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| HTTP status outside 2xx, body is not a failure envelope | `App capability "<name>" failed with HTTP status <status>.`                     |
+| 2xx with an empty or whitespace-only body               | `App capability "<name>" returned an empty response with HTTP status <status>.` |
+| Timeout or connection error of an external URL          | `App capability "<name>" could not be reached.`                                 |
+| Exception during an internal-path call                  | `App capability "<name>" internal execution failed.`                            |
 
 Before 6.7.18.0, it worked like this:
 

@@ -166,7 +166,7 @@ Progressive tool discovery and the removal of the `MCP_SERVER` feature flag in S
 Connect-time toolset selection and `symfony/mcp-bundle` 0.13 in Shopware 6.7.15.0
 Explicit MCP allowlists for integrations and non-admin users, `structuredContent` in tool results, and `symfony/mcp-bundle` 0.14 in Shopware 6.7.16.0
 OAuth login for MCP clients, tool results in the format of the negotiated protocol revision, the optional stateless 2026-07-28 revision, tool annotations, and `symfony/mcp-bundle` 0.15 in Shopware 6.7.17.0
-The stateless 2026-07-28 revision by default, enforced tool privileges, error codes with field pointers, and the bulk write, state transition, and feedback tools in Shopware 6.7.18.0
+The stateless 2026-07-28 revision by default, enforced tool privileges, error codes with field pointers, and the bulk write and state transition tools in Shopware 6.7.18.0
 Based on the MCP specification
 Available through the `/api/_mcp` and `/store-api/_mcp` endpoints
 :::

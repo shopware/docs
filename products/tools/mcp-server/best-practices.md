@@ -186,19 +186,6 @@ When a tool fails, the error message is the agent's only signal for recovery. Ma
 
 **Good:** `"Order not found. Verify the order number with shopware-entity-search on the 'order' entity, or provide an orderId (UUID) instead."`
 
-### Give stuck agents a way to report
-
-Since 6.7.18.0, the Admin API endpoint offers `shopware-mcp-feedback` in the discovery group. Its description tells the agent to call it when it is stuck:
-
-- an error it cannot resolve
-- a loop without progress
-- no fitting tool
-- an unclear tool description
-
-The tool sends nothing. It replaces IDs, emails, URLs, hosts, IP addresses, tokens, and long numbers in the report with placeholders. Then it returns the report with a link to a prefilled Google Form. The user reviews the form and submits it without an account. The Shopware MCP team reviews the submitted reports.
-
-The tool follows the allowlist, so add it to the allowlist of integrations that should be able to use it. Set `shopware.mcp.feedback_tool_enabled` to `false` to remove it. See [shopware-mcp-feedback](./tools-reference.md#shopware-mcp-feedback).
-
 ## Resources
 
 [Resources](./mcp-concepts.md#resources) expose stable reference data without consuming tool-call budget.
@@ -323,7 +310,7 @@ Since 6.7.17.0, core tools send the tool annotations of the MCP specification. D
 
 Clients that honor them may run read tools without asking the user, and ask before destructive ones. See [Tool annotations](./tools-reference.md#tool-annotations).
 
-Keep the annotations consistent with the declared privileges. A tool that declares only `:read` privileges should set `readOnlyHint: true`. A tool with `readOnlyHint: true` must not declare a write privilege. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` reports both cases. It also reports a tool that sets both `readOnlyHint: true` and `destructiveHint: true`. It runs for core only until 6.8.0. To use it now, add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the PHPStan `rules` of your extension. App tools declare the hints with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`.
+Keep the annotations consistent with the declared privileges. A tool that declares only `:read` privileges should set `readOnlyHint: true`. A tool with `readOnlyHint: true` must not declare a write privilege. Since 6.7.18.0, the PHPStan rule `shopware.mcpToolAnnotation` reports both cases. It also reads the literal privileges a tool checks with `requirePrivilegeResult()`. And it reports a tool that sets both `readOnlyHint: true` and `destructiveHint: true`, or `destructiveHint: false` together with a `:delete` privilege. It runs for core only until 6.8.0. To use it now, add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the PHPStan `rules` of your extension. App tools declare the hints with the `read-only` and `destructive` attributes of `<mcp-tool>` in `mcp.xml`.
 
 ### Be aware of prompt injection via tool results
 

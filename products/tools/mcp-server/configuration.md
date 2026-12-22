@@ -27,21 +27,21 @@ shopware:
             admin: auto
             store_api: auto
         app_tool_timeout: 10         # Timeout in seconds for app webhook tool calls.
-        feedback_tool_enabled: true  # Offer shopware-mcp-feedback on /api/_mcp.
+        listen_streams_per_principal: 3 # Open listen streams per Admin API client.
         tool_result_cache_ttl: 86400 # Seconds a stored oversized tool result is kept.
 ```
 
 These keys are the complete `shopware.mcp` configuration:
 
-| Key                      | Type               | Default | Description                                                                                                                                          |
-| ------------------------ | ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allowed_tools`          | list of strings    | `[]`    | Installation-wide tool allowlist applied at compile time. Empty = all.                                                                               |
-| `allowed_origins`        | list of strings    | `[]`    | Browser origins accepted on top of the shop's own, see [Allowed origins](#allowed-origins).                                                          |
-| `protocol_era.admin`     | `legacy` or `auto` | `auto`  | Protocol revisions of `/api/_mcp`, see [Protocol revisions](#protocol-revisions).                                                                    |
-| `protocol_era.store_api` | `legacy` or `auto` | `auto`  | Protocol revisions of `/store-api/_mcp`.                                                                                                             |
-| `app_tool_timeout`       | integer            | `10`    | Timeout in seconds for app webhook tool calls. Minimum `1`.                                                                                          |
-| `feedback_tool_enabled`  | boolean            | `true`  | Whether `/api/_mcp` offers `shopware-mcp-feedback`, see [Feedback tool](#feedback-tool). `false` removes the tool.                                   |
-| `tool_result_cache_ttl`  | integer            | `86400` | Seconds a stored tool result larger than 100 KB is kept. Minimum `60`.                                                                               |
+| Key                            | Type               | Default | Description                                                                                                                                     |
+| ------------------------------ | ------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowed_tools`                | list of strings    | `[]`    | Installation-wide tool allowlist applied at compile time. Empty = all.                                                                          |
+| `allowed_origins`              | list of strings    | `[]`    | Browser origins accepted on top of the shop's own, see [Allowed origins](#allowed-origins).                                                     |
+| `protocol_era.admin`           | `legacy` or `auto` | `auto`  | Protocol revisions of `/api/_mcp`, see [Protocol revisions](#protocol-revisions).                                                               |
+| `protocol_era.store_api`       | `legacy` or `auto` | `auto`  | Protocol revisions of `/store-api/_mcp`.                                                                                                        |
+| `app_tool_timeout`             | integer            | `10`    | Timeout in seconds for app webhook tool calls. Minimum `1`.                                                                                     |
+| `listen_streams_per_principal` | integer            | `3`     | `subscriptions/listen` streams one Admin API client can keep open at the same time, see [Protocol revisions](#protocol-revisions). Minimum `1`. |
+| `tool_result_cache_ttl`        | integer            | `86400` | Seconds a stored tool result larger than 100 KB is kept. Minimum `60`.                                                                          |
 
 The hourly `mcp_tool_result_cache.cleanup` scheduled task removes stored tool results older than `tool_result_cache_ttl`. So a result can stay up to an hour longer. Stored results can contain customer and order data. To keep them for a shorter time, lower the value. Do not go below `3600`, because a link to a stored result is valid for one hour. The cleanup only runs where [scheduled tasks](../../../guides/hosting/infrastructure/scheduled-task.md) are consumed. See [Large tool results](./tools-reference.md#large-tool-results).
 
@@ -65,7 +65,7 @@ shopware:
             - shopware-system-config-read
 ```
 
-By default, the list is empty. Then there is no compile-time restriction, and all registered tools are available. If you fill the list, add the three discovery tools and every domain tool that should stay available globally. To let agents report problems, also add `shopware-mcp-feedback`. See [Feedback tool](#feedback-tool). The domain tools in the example are only a sample. You only need to list every registered tool if you want all of them available.
+By default, the list is empty. Then there is no compile-time restriction, and all registered tools are available. If you fill the list, add the three discovery tools and every domain tool that should stay available globally. The domain tools in the example are only a sample. You only need to list every registered tool if you want all of them available.
 
 If you remove the discovery tools at compile time, clients cannot find and enable the remaining tools. For day-to-day access management, the per-integration and per-user allowlists in the Administration are the main controls.
 
@@ -98,7 +98,7 @@ What the **All** switch in the Administration stores:
 - **Integration or non-admin user:** the list of capabilities that exist at that moment. You must select capabilities that a plugin or app adds later explicitly.
 - **Admin user:** no list (`null`). This only matters if the user later loses admin rights. They then have no MCP access until capabilities are selected.
 
-The three server-owned discovery tools are the exception for tool allowlists. They stay available so that clients can use the discovery flow. But their search results and toolsets contain only tools that the effective allowlist permits. So a user or integration without any selection sees the three discovery tools, and they return nothing. `shopware-mcp-feedback` is in the same `discovery` group, but it is not an exception. It is only listed and callable when the effective allowlist contains it.
+The three server-owned discovery tools are the exception for tool allowlists. They stay available so that clients can use the discovery flow. But their search results and toolsets contain only tools that the effective allowlist permits. So a user or integration without any selection sees the three discovery tools, and they return nothing.
 
 Admin user accounts (`admin = true`) always bypass the allowlist, whatever the auth mode. This applies to user accounts only. An integration created with `--admin` bypasses ACL but still respects the per-integration allowlist.
 
@@ -209,31 +209,6 @@ The list can also come from an environment variable, for example `allowed_origin
 The entry `*` accepts every origin. It turns the origin check off for all browser origins. So every website open in a user's browser passes the check on both MCP endpoints. Requests still need valid credentials. Only use `*` for local development.
 :::
 
-### Feedback tool
-
-`/api/_mcp` offers `shopware-mcp-feedback`. An agent calls it when it is stuck, for example after an error it could not resolve, or when no tool fits the task.
-
-The tool sends nothing itself. This is how a report travels:
-
-1. The tool replaces these values in the report with placeholders: IDs, email addresses, URLs, hosts, IP addresses, tokens, long numbers, and the shop's own host.
-2. It returns the report with a link to a prefilled Google Form of the Shopware MCP team.
-3. The user opens the link, reviews the form, and submits it. No account is needed.
-4. Submitted reports go to a private Google Sheet that the MCP team reviews.
-
-The report is part of the link. So it reaches Google when the user opens the form, even before they submit it. For the full list of scrubbing rules, see [shopware-mcp-feedback](./tools-reference.md#shopware-mcp-feedback).
-
-The tool is in the `discovery` group, so it is part of the first `tools/list`. Unlike the three discovery tools, it follows the allowlist. Select it for every integration or user that should use it. It needs no ACL privilege. `/store-api/_mcp` has no feedback tool.
-
-To remove the tool, turn it off:
-
-```yaml
-shopware:
-    mcp:
-        feedback_tool_enabled: false
-```
-
-The tool is then in no list, search result, or toolset.
-
 ### Store API endpoint {#store-api-endpoint}
 
 `/store-api/_mcp` is off by default. Switch it on per sales channel in one of two ways:
@@ -305,6 +280,8 @@ The stateless revision has no MCP session:
 
 :::warning PHP workers
 Each open `subscriptions/listen` stream holds one PHP-FPM worker for up to 25 seconds. Then the server ends it and the client reconnects. So a client that keeps listening occupies one worker almost all the time. Account for it in `pm.max_children`. Keep `max_execution_time` and the timeouts of proxies in front of PHP above 25 seconds.
+
+One client, an integration or a user, can keep at most `shopware.mcp.listen_streams_per_principal` streams open at the same time (default `3`). A further stream gets HTTP 429 with a `Retry-After` header. With the default `LOCK_DSN=flock`, Shopware counts the streams per host. With a shared [lock store](../../../guides/hosting/performance/lock-store.md) such as Redis, it counts them across hosts.
 :::
 
 ## Capability list pagination
@@ -439,7 +416,7 @@ The Admin UI surfaces two helpers for getting ACL right:
 
 <img src="../../../assets/mcp-permissions-privilege-hint.png" alt="MCP Tool Requirements modal showing missing privileges by entity with Grant buttons" width="700">
 
-- The **Edit MCP Allowlist** modal groups tools by their tool group. This is the same taxonomy that becomes a toolset for progressive discovery. Each group has its own checkbox, which also reflects partial selections, plus expand and collapse controls. So you can allow a whole toolset in one click. If another selected tool declares a tool as a dependency, the modal includes it automatically and marks it as such. The modal also shows a coverage warning when the assigned role is missing privileges that an allowed tool requires. It lists tools by their title, with the technical name next to it. A type with more than one group shows a header for every group. A deprecated tool has a **Deprecated** badge, which names the replacing tool when there is one. Some tools take the entity as an argument, for example `shopware-entity-upsert`. For them, the modal shows the privilege as `<entity>:<operation>`. It counts as missing only when the role grants that operation on no entity at all, because the entity is only known when the tool is called.
+- The **Edit MCP Allowlist** modal groups tools by their tool group. This is the same taxonomy that becomes a toolset for progressive discovery. Each group has its own checkbox, which also reflects partial selections, plus expand and collapse controls. So you can allow a whole toolset in one click. If another selected tool declares a tool as a dependency, the modal includes it automatically and marks it as such. The modal also shows a coverage warning when the assigned role is missing privileges that an allowed tool requires. It lists tools by their title, with the technical name next to it. A type with more than one group shows a header for every group. A deprecated tool has a **Deprecated** badge, which names the replacing tool when there is one. Some tools take the entity as an argument, for example `shopware-entity-upsert`. For them, the modal shows the privilege as `<entity>:<operation>`. The entity is only known when the tool is called, so the modal checks whether the role grants the operation on any entity. If a tool needs several operations, the role must grant each of them on some entity. If the needed operations depend on the arguments, as for `shopware-entity-upsert`, one of them is enough. The tooltip of the privilege names which case applies.
 
 <img src="../../../assets/mcp-allowlist-collapsed.png" alt="Privilege gap warnings on the Edit MCP Allowlist modal" width="500">
 
@@ -451,7 +428,7 @@ List all registered tools of both servers:
 bin/console debug:mcp
 ```
 
-The tool output shows five columns: **Name**, **Group**, **Source**, **Dependencies**, and **Privileges**. It reads from the complete live server registry and covers core and extension tools in one view. The **Group** becomes the toolset name for progressive discovery.
+The tool output shows five columns: **Name**, **Group**, **Handler**, **Dependencies**, and **Privileges**. It reads from the complete live server registry and covers core and extension tools in one view. The **Group** becomes the toolset name for progressive discovery.
 
 The command prints one section per server. To limit the output to one server, use `--scope`:
 

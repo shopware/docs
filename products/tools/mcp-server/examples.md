@@ -112,7 +112,7 @@ Keep increasing `page` until `page * limit >= _meta.total`.
 
 :::
 
-Since 6.7.18.0, you change states with `shopware-state-transition` in the `state` toolset. It replaces the deprecated `shopware-order-state`. `shopware-tool-search` no longer returns the old tool, and it will be removed in a future release. The tool takes record IDs, not order numbers, so find them first. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
+Since 6.7.18.0, you change states with `shopware-state-transition` in the `state` toolset. It replaces the deprecated `shopware-order-state`. `shopware-tool-search` no longer returns the old tool, and it will be removed in 6.8.0.0. The tool takes record IDs, not order numbers, so find them first. See [shopware-state-transition](./tools-reference.md#shopware-state-transition).
 
 **Find the IDs of an order, its transactions, and its deliveries:**
 

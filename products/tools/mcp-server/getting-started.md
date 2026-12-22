@@ -169,7 +169,7 @@ Shopware starts with a small set of tools, no matter how many tools an integrati
 - `shopware-toolsets-list`: List the toolsets of allowed tools that can be enabled. Not on the stateless 2026-07-28 revision.
 - `shopware-toolset-enable`: Enable one toolset for the current MCP session. Not on the stateless 2026-07-28 revision.
 
-The discovery tools only return capabilities from the allowlist you selected in [Step 2](#step-2-select-capabilities-for-the-integration). Since Shopware 6.7.18.0, `/api/_mcp` also lists [`shopware-mcp-feedback`](./tools-reference.md#shopware-mcp-feedback) if the allowlist contains it. An agent calls it to report a problem with the MCP server.
+The discovery tools only return capabilities from the allowlist you selected in [Step 2](#step-2-select-capabilities-for-the-integration).
 
 Both endpoints serve the session-based handshake revisions. By default since Shopware 6.7.18.0, they also serve the stateless 2026-07-28 revision. The client picks one, and the discovery flow depends on it. See [Protocol revisions](./configuration.md#protocol-revisions).
 

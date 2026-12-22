@@ -140,11 +140,11 @@ class MyTool extends McpToolResponse
     - A tool with `readOnlyHint: true` declares no other privilege.
     - An explicit `readOnlyHint: false` is fine for a tool that changes data no privilege covers, such as a cart.
 
-    Since 6.7.18.0, the PHPStan rule `shopware.mcpToolReadOnlyAnnotation` checks this, conditional privileges included. It also reports a tool that sets both `readOnlyHint: true` and `destructiveHint: true`. Until 6.8.0, the rule is in `core-rules.neon` only. To check your tools, add it to the `rules` of your `phpstan.neon`:
+    Since 6.7.18.0, the PHPStan rule `shopware.mcpToolAnnotation` checks this, conditional privileges included. It also reads the literal privileges a tool checks itself with `requirePrivilegeResult()`. It reports two more cases: a tool that sets both `readOnlyHint: true` and `destructiveHint: true`, and a tool with `destructiveHint: false` and a `:delete` privilege. Until 6.8.0, the rule is in `core-rules.neon` only. To check your tools, add it to the `rules` of your `phpstan.neon`:
 
     ```neon
     rules:
-        - Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule
+        - Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule
     ```
 
 - A tool can declare the JSON Schema of its result with the `outputSchema` argument of `#[McpTool]`. Since 6.7.17.0, the MCP SDK checks `structuredContent` against it. A result that does not match is sent with `isError: true`. Return `new \stdClass()` for an empty object, because `[]` is sent as an array:
@@ -216,6 +216,8 @@ A dry run does not cover code that reacts to the write in another way, for examp
 - code that sends mail without `MailSender`
 
 Such code checks `$context->hasState(Context::DRY_RUN)` and skips the call.
+
+Do not call `createVersion()` or `merge()` of a repository in a dry run. Both still dispatch their written events.
 
 Since 6.7.18.0, when the operation throws, `executeWithDryRunResult()` rolls back and rethrows the exception. Shopware then reports it with the same code and pointer as a failed real write, see [Unhandled exceptions](#unhandled-exceptions). If the rollback fails, the client receives `internal_error` with the message "Dry-run rollback failed: data may have been persisted." Before 6.7.18.0, the helper returned the exception message as an error result.
 
@@ -302,7 +304,7 @@ The attribute is optional. Without it, Shopware derives the group from the tool 
 
 The inferred group depends on which other tools are registered without a group. So declare the group explicitly when you need a stable toolset name or want a different grouping. An explicit group also takes precedence over the group Shopware derives for app tools.
 
-The `discovery` group is reserved for core tools. Do not use it for your own tools. It holds the core discovery tools `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`, and since 6.7.18.0 the core tool `shopware-mcp-feedback`.
+The `discovery` group is reserved for core tools. Do not use it for your own tools. It holds the core discovery tools `shopware-tool-search`, `shopware-toolsets-list`, and `shopware-toolset-enable`.
 
 Starting with Shopware 6.7.16.0, Shopware moves a tool that declares `#[McpToolGroup('discovery')]` to the `other` toolset when the container is built. The tool stays callable and can be enabled. But it is no longer advertised at the start of a session. `bin/console debug:mcp` lists such tools in a warning, and the PHPStan rule `shopware.mcpReservedToolGroup` reports them. To make your tools visible on the first `tools/list`, give them a group of their own. Clients can then select it with `?toolsets=<group>`, see [Select toolsets when connecting](../../../products/tools/mcp-server/getting-started.md#select-toolsets-when-connecting).
 
@@ -409,6 +411,17 @@ A privilege that not every call needs is conditional. Since 6.7.18.0, `#[McpTool
 
 If the call leaves an argument out or sets it to `null`, Shopware uses the default of your `__invoke()` parameter, as the tool receives it. Without a default, the argument counts as not set. So `exceptDryRun` skips the privilege for a call without `dryRun` only when the parameter is `bool $dryRun = true`. If Shopware cannot interpret a value (for example, records that are not valid JSON), the call requires every privilege of the instance.
 
+The arguments you name must be parameters of `__invoke()`. Otherwise, the container build fails. This also applies to `entityParam`, except together with `operationsArgument`, and to `exceptDryRun`, which needs a `dryRun` parameter.
+
+#### Tools that extend another tool
+
+Since 6.7.18.0, a tool class that extends another tool class inherits its `#[McpToolRequires]` and `#[McpToolDependsOn]` attributes. The nearest parent class that declares them counts:
+
+- If your class declares the attribute itself, its own declarations replace the inherited ones. They are not merged.
+- If your class declares `#[McpToolRequiresNoPrivilege]`, it needs no privilege.
+- If your class overrides `__invoke()`, keep the parameters that the inherited conditions name. Otherwise, the container build fails.
+- A Store API tool does not inherit `#[McpToolRequires]`, because Admin ACL privileges don't exist there.
+
 `#[McpToolRequires]` and its arguments are experimental, like the whole MCP server, see [Introduction](../../../products/tools/mcp-server/intro.md). For the reasoning behind the conditions, see the [ADR on conditional MCP tool privileges](../../../resources/references/adr/2026-12-03-mcp-conditional-privileges.md).
 
 Since 6.7.17.0, a tool that reads no shop data declares `#[McpToolRequiresNoPrivilege]` from `Shopware\Core\Framework\Mcp\Attribute` instead and states the reason:
@@ -425,7 +438,7 @@ Since 6.7.18.0, a tool can take an entity name as an argument but need no privil
 
 Two PHPStan rules check these attributes:
 
-- `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that declares neither attribute, or both.
+- `shopware.mcpAdminToolMissingRequires` reports an Admin API tool that neither declares nor inherits one of the attributes, or that declares both.
 - `shopware.mcpStoreApiToolAdminAcl` reports `#[McpToolRequires]` or a `requirePrivilegeResult()` call in a [Store API tool](../../../products/tools/mcp-server/store-api.md). Admin ACL privileges don't exist in a sales channel context.
 
 Both rules are in the `rules.neon` that ships with `shopware/core`. They read your services from the compiled container through [`phpstan/phpstan-symfony`](https://github.com/phpstan/phpstan-symfony). So they only report when `parameters.symfony.containerXmlPath` points to the container XML of a shop with your plugin installed. Adjust the paths in this `phpstan.neon` to your setup:
