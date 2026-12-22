@@ -11,8 +11,8 @@ nav:
 
 Shopware 6 stores a wide variety of files — product images and videos, generated documents such as invoices and delivery notes, theme assets, and sitemaps. By default, all of these are written to the local disk inside your project directory. That is fine for a single server, but it stops working as soon as you scale out:
 
-* In a **cluster** with multiple app servers, every server needs to read and write the same files. Local disk is per-server, so files uploaded on one node are invisible to the others. A **shared, external storage is required** (see [Cluster Setup](../installation-updates/cluster-setup)).
-* Even on a **single server**, external object storage (S3 and compatible providers) gives you automatic backups, redundancy, and storage that scales with your data without filling up the server disk.
+- In a **cluster** with multiple app servers, every server needs to read and write the same files. Local disk is per-server, so files uploaded on one node are invisible to the others. A **shared, external storage is required** (see [Cluster Setup](../installation-updates/cluster-setup)).
+- Even on a **single server**, external object storage (S3 and compatible providers) gives you automatic backups, redundancy, and storage that scales with your data without filling up the server disk.
 
 Shopware uses [Flysystem](https://flysystem.thephpleague.com/docs/) to talk to all of these storage backends through one common interface, so your shop reads and writes files the same way regardless of where they physically live.
 
@@ -346,9 +346,9 @@ bin/console theme:compile
 
 ### Verifying the migration
 
-* Open the storefront and Administration and confirm media loads.
-* In the browser network tab, media URLs should point to your S3 endpoint or CDN domain (the configured `url`), not the local domain.
-* Upload a new media file in the Administration and confirm it appears in the bucket.
+- Open the storefront and Administration and confirm media loads.
+- In the browser network tab, media URLs should point to your S3 endpoint or CDN domain (the configured `url`), not the local domain.
+- Upload a new media file in the Administration and confirm it appears in the bucket.
 
 Once verified, you can remove the old files from the local `public/` and `files/` directories.
 
