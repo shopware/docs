@@ -770,6 +770,7 @@ PHPStan's
 PHPStorm
 PHPUnit
 PHPunit
+PIE
 PII
 PIM
 PKCE
@@ -1456,6 +1457,7 @@ decrypted
 deduplication
 deepCopyObject
 deepMergeObject
+deepclone
 defaultConfig
 defaultValue
 delayAware
