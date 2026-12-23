@@ -42,16 +42,21 @@ Otherwise, the request fails with one of these error codes:
 * `PRODUCT_DOCUMENT_FILE_SIZE_UNKNOWN`, also for links to files on another server
 * `PRODUCT_DOCUMENT_FILE_TOO_LARGE`
 
+Since Shopware 6.7.18.0, the document form in the Administration uses `allowed_extensions` and `max_file_size`.
+It shows merchants the allowed file types and size, and refuses other files.
+
+To read both values in an integration, use the Admin API route `GET /api/_action/product/document-upload-settings`.
+
 ## Upload limits
 
-Uploads to the shop also pass PHP and the web server, whose limits can be lower than `max_file_size`:
+A file passes your web server before it reaches Shopware, and the web server has its own size limit.
+When you raise `max_file_size`, make sure that the web server allows files of that size too.
 
-* PHP: `upload_max_filesize` and `post_max_size`
-* Nginx: `client_max_body_size`, or the matching setting of your web server
+For example, the [Nginx configuration](../../../../resources/references/config-reference/server/nginx.md) for Shopware allows up to 128 MB.
+To allow documents of up to 200 MB, set both `max_file_size` in Shopware and `client_max_body_size` in Nginx to `200M`.
+If you only raise `max_file_size`, Nginx still refuses files above 128 MB.
 
-With presigned uploads, files go straight to the storage, and only `max_file_size` applies.
-
-To allow larger files, raise `max_file_size`, the PHP limits and the web server limit together.
+With presigned uploads (`shopware.media.presigned_upload.enabled`), files go straight to the storage, so the web server limit doesn't apply.
 
 ## Unused files
 
