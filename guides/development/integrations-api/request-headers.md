@@ -82,6 +82,31 @@ Refer to [Authentication & Authorization](https://shopware.stoplight.io/docs/sto
 The `sw-context-token` is used to recognize your customers in the context of the Store API.
 Refer to [Authentication & Authorization](https://shopware.stoplight.io/docs/store-api/8e1d78252fa6f-authentication-and-authorisation) section of Store API for more details on this.
 
+## sw-test-session
+
+::: info
+This header is available since Shopware version 6.7.19.0
+:::
+
+With the `sw-test-session` header, a headless frontend places test orders through the Store API.
+Send it with every request of the checkout: an order placed without it is a real order.
+
+Get a token for the sales channel from the Admin API first, which needs the `order:create:test` privilege:
+
+```bash
+POST /api/_action/test-session/{salesChannelId}
+```
+
+Then send the `token` from the response in the header:
+
+```bash
+POST /store-api/checkout/order
+--header 'sw-test-session: <token>'
+```
+
+A token is valid for 15 minutes by default, `expiresAt` in the response names the exact time.
+With an invalid or expired token, a request fails with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new token before the old one expires.
+
 ## sw-currency-id
 
 When calling the API, a client can include the `sw-currency-id` header to indicate the currency in which it wants to receive prices.
