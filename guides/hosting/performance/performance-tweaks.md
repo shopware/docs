@@ -444,3 +444,25 @@ This will preload all classes into the opcache on PHP-FPM startup and reduce the
 ::: warning
 When using `opcache.preload`, you need to **restart** the PHP-FPM after each modification to reload the preloaded classes.
 :::
+
+## Deep clone extension
+
+Shopware hydrates objects with `deepclone_hydrate()`, for example when reading cached product price containers or restoring rule containers from serialized data.
+The function is provided by the pure-PHP `symfony/polyfill-deepclone` package by default.
+The [deepclone PHP extension](https://github.com/symfony/php-ext-deepclone) provides the same functions natively and replaces the polyfill automatically when loaded, which is faster and uses less memory without requiring code changes.
+
+The extension requires PHP 8.2 or higher and can be installed with [PIE](https://github.com/php/pie):
+
+```bash
+pie install symfony/deepclone
+```
+
+If PIE does not enable the extension automatically, add it to your `php.ini`:
+
+```ini
+extension=deepclone
+```
+
+::: info
+Restart PHP-FPM after installing or enabling the extension.
+:::
