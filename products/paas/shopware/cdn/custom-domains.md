@@ -269,7 +269,7 @@ The storefront renders correctly again once the command has finished.
 2. **Check DNS propagation**
    - Use `dig` commands (see Step 3) to verify records are resolvable
    - Try querying from different DNS servers: `dig @8.8.8.8 example.com A`
-   - Use online tools like [whatsmydns.net](https://www.whatsmydns.net) to check global propagation
+   - Use online tools like [whatsmydns.net](https://www.whatsmydns.net) or [DNS.Tools](https://dns.tools/propagation) to check global propagation
 
 3. **Wait for propagation**
    - If records appear correct in your DNS provider but aren't resolving, wait longer for propagation
