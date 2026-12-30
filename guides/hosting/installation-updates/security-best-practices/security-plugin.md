@@ -122,13 +122,37 @@ The *Settings > Extensions > Security Plugin* page includes a dependency check t
 
 For this check, the names and versions of your installed packages are transmitted to packagist.org; the result is cached for one hour. Advisories that are excluded through the `advisories` policy in `composer.json` described above are not reported again.
 
-Vulnerabilities in dependencies cannot be fixed by the plugin. Update the affected packages in the environment where your project is built:
+### Update dependencies without updating Shopware
+
+Vulnerabilities in dependencies cannot be fixed by the plugin, but you usually do not need to wait for a new Shopware release either. Shopware allows a version range for most of its dependencies. If the patched version is within that range, you can install it while staying on your current Shopware version.
+
+Run the update in the environment where your project is built, not directly on the production server:
+
+1. List the affected packages:
+
+   ```bash
+   composer audit
+   ```
+
+2. Preview the update. You can pass several packages at once:
+
+   ```bash
+   composer update twig/twig guzzlehttp/guzzle --with-all-dependencies --dry-run
+   ```
+
+   Check that the patched versions are selected and that no `shopware/*` package changes.
+
+3. Run the same command without `--dry-run`, then run `composer audit` again to confirm that the advisories are resolved.
+4. Test the shop, including the features that use the updated packages, such as checkout, emails, and document generation.
+5. Commit the updated `composer.lock` and deploy as usual.
+
+If Composer does not select a patched version, find out which package blocks it:
 
 ```bash
-composer update <package-name> --with-all-dependencies
+composer why-not <package-name> <patched-version>
 ```
 
-Create a backup before updating, test the shop afterward, and deploy as usual. If a patched version is not reachable within your current version constraints, a Shopware update is required first.
+If an extension or your own `composer.json` blocks the version, update that constraint. If a Shopware package blocks it, a Shopware update is required first.
 
 The same applies once a dependency reaches its end of life: no further security releases are published for it, so a Shopware version that ships a maintained release is required. Check the maintenance and end-of-life status of each Symfony branch on the [Symfony releases page](https://symfony.com/releases).
 
