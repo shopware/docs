@@ -34,6 +34,7 @@ Run a Shopware version that is still receiving security updates.
 Check the [release calendar](https://developer.shopware.com/release-notes/#release-calendar) to see which versions are supported and how security fixes are delivered.
 If your Shopware version is approaching its end of life, plan and complete an upgrade to a supported version before security support ends.
 Apply security updates promptly and keep your extensions and Composer dependencies up to date.
+Patched versions of third-party dependencies can usually be [installed without updating Shopware](security-plugin.md#update-dependencies-without-updating-shopware).
 
 ## Keep the Security Plugin installed
 
