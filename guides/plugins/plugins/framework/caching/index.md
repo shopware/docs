@@ -47,7 +47,7 @@ class RequireCacheHash implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            CacheHashRequiredExtension::NAME . '.post' => 'onRequireCacheHash',,
+            CacheHashRequiredExtension::NAME . '.post' => 'onRequireCacheHash',
         ];
     }
 
@@ -77,8 +77,10 @@ By default, the cache hash will consist of the following parts:
 * `rule-ids`: The matched rule IDs, to reduce possible cache permutations starting with v6.8.0.0, this will only include the rule IDs in `rule areas` that are cache relevant. See the next chapter how to extend this.
 * `version-id`: The context version used to load versioned DAL entities.
 * `currency-id`: The currency ID of the context.
+* `language-id`: The language ID of the context.
 * `tax-state`: The tax state of the context (gross/net).
-* `logged-in`: Whether a customer is logged in in the current state or not.
+* `logged-in`: The login state of the customer: `not-logged-in`, `guest` or `logged-in`.
+* `tax-rules`: A fingerprint of the resolved tax rates. Only present when the customer group converts prices between net and gross for display, as the shown prices then depend on the tax rates.
 
 To modify the cache hash, you can subscribe to the `HttpCacheCookieEvent` event and add your own parts to the cache hash.
 This allows you to add more parts to the cache hash, e.g., the current customer's group.
@@ -223,6 +225,48 @@ The event is called on any Request; make sure that you don't use expensive opera
 
 Also, with an external reverse proxy, the cache key might be generated on the proxy and not in your application. In that case, you need to add the key part to the reverse proxy configuration.
 :::
+
+##### Varying the response on a custom request header
+
+The built-in HTTP cache does not evaluate the `Vary` response header and differentiates responses only by the cache key, see [Vary header](../../../../../concepts/framework/http_cache.md#vary-header).
+If your extension makes a cacheable response depend on a custom request header, the header value has to become part of the cache key.
+
+Add it with `HttpCacheKeyEvent`, and keep sending the header name in `Vary` on the response, so that caches outside of Shopware split their entries the same way.
+Like Shopware itself, the example only adds `Vary` to responses of sales channel requests:
+
+```php
+class StoreVariantSubscriber implements EventSubscriberInterface
+{
+    private const HEADER = 'x-acme-store';
+
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            HttpCacheKeyEvent::class => 'addKeyPart',
+            KernelEvents::RESPONSE => 'addVaryHeader',
+        ];
+    }
+
+    public function addKeyPart(HttpCacheKeyEvent $event): void
+    {
+        $value = $event->request->headers->get(self::HEADER);
+        if ($value !== null) {
+            $event->add(self::HEADER, $value);
+        }
+    }
+
+    public function addVaryHeader(ResponseEvent $event): void
+    {
+        if (!$event->getRequest()->attributes->has(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT)) {
+            return;
+        }
+
+        $event->getResponse()->setVary(self::HEADER, false);
+    }
+}
+```
+
+Every distinct header value creates another cache entry of the URL, so only vary on headers that change the response and normalize the value before adding it to the key.
 
 #### Adding cache tags
 
