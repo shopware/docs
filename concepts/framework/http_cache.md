@@ -82,6 +82,22 @@ This cookie describes the current session in simple tags like `cart-filled` and 
 
 An example of usage for this feature is to save the cache for logged-in customers only.
 
+#### Vary header
+
+Cacheable sales channel responses carry a `Vary` header that names the request headers whose values select a variant of a URL:
+
+* `sw-access-key`
+* `sw-language-id`
+* `sw-currency-id`
+* `sw-include-seo-urls`
+* `sw-cache-hash`
+
+Reverse proxies, CDNs and browsers evaluate `Vary` and keep one entry per combination of these values.
+The built-in HTTP cache does not (evaluating `Vary` would cost a second round trip to the cache storage per request).
+It stores one response per cache key and differentiates variants only through the key, which is built from the URL, the `cache-hash` and the values of the headers listed above.
+Adding a header to `Vary` alone therefore creates no additional variant in the built-in cache.
+The input has to become part of the cache key, see [Varying the response on a custom request header](../../guides/plugins/plugins/framework/caching/index.md#varying-the-response-on-a-custom-request-header).
+
 ### Determining TTL and other cache parameters
 
 The TTL and other cache parameters are determined via [caching policies](../../guides/hosting/performance/caches.md#http-caching-policies). The feature is experimental and will become the default behavior in Shopware v6.8.0.0.
@@ -113,9 +129,9 @@ shopware:
 
 When a response is generated and about to be sent to the client, the `CacheResponseSubscriber` executes the following logic to determine caching behavior:
 
-* Header application: The system applies `sw-language-id` and `sw-currency-id` headers. The `Vary` header is expanded to include these IDs and the `sw-context-hash`, ensuring proxies store separate cache entries for different contexts.
+* Header application: The system applies `sw-language-id` and `sw-currency-id` headers and expands `Vary` with the headers listed under [Vary header](#vary-header), ensuring proxies store separate cache entries for different contexts.
 * Early exits: Basic checks are performed (e.g., is HTTP cache enabled?) to potentially skip further processing.
-* Context hash calculation: The `sw-context-hash` is calculated based on the current state (cart, customer, rules, etc.). Extensions can hook into this process to add their own parameters (see [Plugin Caching Guide](../../guides/plugins/plugins/framework/caching/index.md#http-cache)).
+* Context hash calculation: The `sw-cache-hash` is calculated based on the current state (cart, customer, rules, etc.). Extensions can hook into this process to add their own parameters (see [Plugin Caching Guide](../../guides/plugins/plugins/framework/caching/index.md#http-cache)).
 * Cacheability assessment: The request is evaluated if it can be cached. It must be a `GET` request and the route must be marked with the `_httpCache` attribute.
-* Validation: The system compares the client's `sw-context-hash` with the server-calculated hash. If they mismatch, a no-cache policy is applied to prevent cache poisoning. The `sw-dynamic-cache-bypass` header is added to hint proxies to apply shorter TTLs for ["hit-for-pass"](https://info.varnish-software.com/blog/hit-for-pass-varnish-cache) objects (custom configuration needed).
+* Validation: The system compares the client's `sw-cache-hash` with the server-calculated hash. If they mismatch, a no-cache policy is applied to prevent cache poisoning. The `sw-dynamic-cache-bypass` header is added to hint proxies to apply shorter TTLs for ["hit-for-pass"](https://info.varnish-software.com/blog/hit-for-pass-varnish-cache) objects (custom configuration needed).
 * Policy application: The appropriate [caching policy](../../guides/hosting/performance/caches.md#http-caching-policies) is resolved for the route and applied to the response, setting the correct `Cache-Control` headers.
