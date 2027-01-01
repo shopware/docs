@@ -69,7 +69,7 @@ Your app server will receive the following payload:
   - The Shop ID
   - The app version
   - Any active [in-app purchase](../../../../development/monetization/in-app-purchases.md).
-- The current `SalesChannelContext`
+- The current `SalesChannelContext`, with `"testMode": true` during a test checkout, see [test orders](../../checkout/payment.md#test-orders)
 - The current `Cart`
 - Any custom data you include in the request body
 

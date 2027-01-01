@@ -768,6 +768,20 @@ class PaymentController {
 
 </Tabs>
 
+## Test orders
+
+::: info
+Test orders are available since Shopware version 6.7.19.0
+:::
+
+Merchants can place test orders in their live shop.
+The `order` in every payment request contains `isTest`: when it is `true`, use your sandbox, so nobody is charged.
+
+Before the order exists, the `salesChannelContext` contains `"testMode": true` during a test checkout.
+You find it in the `validate` call of a [prepared payment](#prepared-payments), and in the requests to your [checkout gateway](../gateways/checkout/checkout-gateway.md), [context gateway](../gateways/context/context-gateway.md) and [tax provider](./tax-provider.md).
+
+Once the order exists, only rely on `isTest`: a customer can pay a real order again while a test session runs.
+
 ## Payment status transition actions
 
 The response `status` uses transition action names, rather than destination state names. Options include:
