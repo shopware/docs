@@ -646,6 +646,29 @@ return static function (ContainerConfigurator $configurator): void {
 
 </Tabs>
 
+## Test orders
+
+::: info
+Test orders are available since Shopware version 6.7.19.0
+:::
+
+Merchants can place test orders in their live shop.
+Use the sandbox of your payment provider for them, so nobody is charged.
+Load the transaction with its order from the `order_transaction.repository`, and ask the order:
+
+```php
+$criteria = (new Criteria([$transaction->getOrderTransactionId()]))->addAssociation('order');
+$orderTransaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
+
+$isTest = $orderTransaction?->getOrder()?->isTest() ?? false;
+```
+
+Before the order exists, for example in `validate()` or when you render a payment button, the sales channel context tells it:
+
+```php
+$isTest = $salesChannelContext->hasState(CheckoutTestMode::STATE);
+```
+
 ## Setting up the new payment method
 
 The handler itself is not used yet, since there is no payment method actually using the handler created above.

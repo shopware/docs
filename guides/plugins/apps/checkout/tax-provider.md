@@ -42,6 +42,8 @@ During checkout, Shopware checks for any active tax providers - sorted by priori
 The Shopware shop will wait for a response for 5 seconds. Be sure, that your tax provider implementation responds in time, otherwise Shopware will time out and drop the connection.
 :::
 
+During a test checkout, the `salesChannelContext` contains `"testMode": true`, see [test orders](./payment.md#test-orders).
+
 In response, you can adjust the taxes of the entire cart, the entire delivery, or each item in the cart.
 
 <Tabs>

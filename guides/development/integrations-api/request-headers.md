@@ -107,6 +107,10 @@ POST /store-api/checkout/order
 A token is valid for 15 minutes by default, `expiresAt` in the response names the exact time.
 With an invalid or expired token, a request fails with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new token before the old one expires.
 
+Requests from a Storefront page don't need the header: with `sw-context-source: session` instead of a `sw-context-token`, they use the Storefront's test session.
+
+In a test session, real quotes and approvals of the B2B components can't be ordered: the request fails with `400` and `QUOTE_MANAGEMENT__LIVE_QUOTE_IN_TEST_SESSION` or `ORDER_APPROVAL__LIVE_PENDING_ORDER_IN_TEST_SESSION`.
+
 ## sw-currency-id
 
 When calling the API, a client can include the `sw-currency-id` header to indicate the currency in which it wants to receive prices.

@@ -52,6 +52,7 @@ After your app is successfully installed, the checkout gateway will be used duri
 
 During checkout, Shopware checks for any active checkout gateways and calls the `checkout` URL.
 The app server will receive the current `SalesChannelContext`, `Cart`, and available payment and shipping methods as part of the payload.
+During a test checkout, the `salesChannelContext` contains `"testMode": true`, see [test orders](../../checkout/payment.md#test-orders).
 
 ::: warning
 **Connection timeouts**

@@ -37,6 +37,7 @@ The JWT contains the following claims:
 - `customerId` - the customer ID of the current session
 - `countryId` - the country ID of the current session
 - `salesChannelId` - the sales channel ID of the current session
+- `testMode` - `true` during a test checkout, missing otherwise (since Shopware version 6.7.19.0)
 
 The claims are only set when the app has permission to that specific entity like `sales_channel:read` for `salesChannelId` claim.
 
